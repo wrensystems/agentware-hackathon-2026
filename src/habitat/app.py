@@ -47,7 +47,7 @@ def build_habitat(settings: Settings, *, mode: str = "live", labels: list[str] |
     capabilities = build_capabilities(vault_root=settings.vault_path, web=web, facts=gov.facts, ledger=ledger)
 
     banners = list(labels or [])
-    if web.name == "fixture":
+    if web.name == "fixture" and mode != "replay":
         banners.append("FIXTURE WEB PROVIDER — search and pages are labelled local fixtures, not the live web")
 
     habitat = Habitat(

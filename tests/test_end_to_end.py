@@ -153,3 +153,27 @@ async def test_replacement_does_not_repeat_an_effect_that_already_landed(tmp_pat
         assert len(source_notes(s.vault_path)) == 1               # exactly one note: nothing was duplicated
         handed_over = [e for e in habitat.ledger.read(mission_id=mission.id, kinds=[K.MISSION_REPORTED])]
         assert "already written" in handed_over[-1].data["summary"]
+
+
+async def test_a_failed_check_after_the_effect_landed_stops_for_the_owner_instead_of_retrying(tmp_path):
+    """Found in a live run: a written note failed verification, and because notes are create-only two further
+    inhabitants could not repair it. The habitat now stops cleanly and hands the mission to the owner."""
+    s = offline_settings(tmp_path)
+    async with live_habitat(s) as (habitat, supervisor):
+        drop(s, "sample-preprint.html")
+        mission = habitat.perceive()[0]
+        session, token = habitat.sessions.issue(mission_id=mission.id, runtime="hand-driven", model="none")
+        habitat.missions.claim(mission.id, session.id, lease_seconds=120)
+        ok, text = await mcp_call(s, token, "vault_write_note", path="sources/2026-11-30-incomplete.md",
+                                  content="---\ntitle: incomplete\n---\n\n## Summary\nMissing most of the required shape.\n")
+        assert ok, text
+        ok, _ = await mcp_call(s, token, "report", outcome="done", summary="done (it is not)")
+        assert ok
+        habitat.sessions.mark_exited(session.id, exit_code=0)
+
+        settled = habitat.settle(mission.id)
+        assert settled.state == MissionState.BLOCKED
+        blocked = habitat.ledger.read(mission_id=mission.id, kinds=[K.MISSION_BLOCKED])[-1]
+        assert "verification failed" in blocked.data["reason"]
+        assert await supervisor.drain() == []                     # no further inhabitant is summoned for it
+        assert len(habitat.ledger.read(mission_id=mission.id, kinds=[K.SESSION_ISSUED])) == 1

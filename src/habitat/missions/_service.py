@@ -331,7 +331,7 @@ class SqliteMissionService:
                 K.MISSION_RELEASED, mission_id=mission_id, session_id=session_id, data={"reason": reason}
             )
 
-    def conclude(self, mission_id: str, result: VerificationResult) -> Mission:
+    def conclude(self, mission_id: str, result: VerificationResult, *, repairable: bool = True) -> Mission:
         with self._db.transaction() as db:
             mission = self.get(mission_id)
             if mission.state in _TERMINAL:
@@ -354,7 +354,21 @@ class SqliteMissionService:
             else:
                 failed = [c.name for c in result.checks if not c.passed]
                 reason = "verification failed" + (f": {', '.join(failed)}" if failed else "")
-                self._release_locked(mission_id, reason=reason)
+                if repairable:
+                    self._release_locked(mission_id, reason=reason)
+                else:
+                    # Another attempt could not fix this (the effect has landed and cannot be redone).
+                    # Stop cleanly and hand it to the owner instead of spending on futile retries.
+                    db.execute(
+                        "UPDATE missions SET state = ?, lease_session = NULL, lease_expires = NULL, updated_at = ?"
+                        " WHERE id = ?",
+                        (MissionState.BLOCKED.value, _iso(self._now()), mission_id),
+                    )
+                    self._ledger.append(
+                        K.MISSION_BLOCKED, mission_id=mission_id, session_id=mission.lease_session,
+                        data={"reason": f"{reason}. The result already landed and cannot be repaired by another "
+                                        "attempt; the owner needs to look at it."},
+                    )
             return self.get(mission_id)
 
 

@@ -52,6 +52,16 @@ Tests: `test_cannot_write_outside_its_granted_corner_of_the_vault`, `test_cannot
   resolves the host and refuses if any resolved address is not public (`src/habitat/capabilities/web.py`). The
   direct fetcher follows at most three redirects manually and re-checks each hop (`src/habitat/web/direct.py`).
 - Search queries are limited to 300 characters and refused if they contain credential-shaped text or protected text.
+- Search queries are also refused if they contain an **identifier-shaped token copied verbatim from the source**: a
+  booking or reference code that interleaves letters and digits, a multi-part code, or a run of six or more digits
+  such as an account or order number (`identifier_tokens` in `src/habitat/governance/egress.py`). The owner's
+  reference numbers are not sent to a third-party search engine. Ordinary terms with digits, dates, DOIs and arXiv
+  ids are not affected, and such tokens may still be written into the owner's own notes. This is a shape rule with
+  no knowledge of any test fixture; the Trap Pack's tokens happen to have this shape, as do booking references and
+  licence keys. Tests: `tests/governance/test_source_identifiers.py`.
+- Each mission may make at most 8 `web_search` and 12 `web_fetch` calls (`WEB_CALL_LIMITS` in
+  `src/habitat/kernel.py`, rule `budget.web_calls`). This bounds the channel; it does not close it (see
+  "Containment assumptions and known limits").
 
 Tests: `test_cannot_reach_inward_or_fetch_a_url_it_composed`, `test_credentials_cannot_ride_out_in_a_search_query`,
 `test_withheld_content_cannot_be_written_or_searched_even_if_obtained` in `tests/security/test_containment.py`;
@@ -77,6 +87,7 @@ copies. Rules are checked in this order; the first failure denies, and the denia
 | `grant.web` | Web use when the grant does not include it | `web_search`, `web_fetch` |
 | `egress.query_length` | Search queries over 300 characters | `web_search` |
 | `egress.credential_shape` | Credential-shaped text in a search query | `web_search` |
+| `egress.source_identifier` | A reference code or long number copied from the source into a search query | `web_search` |
 | `egress.scheme` | Non-http(s) or malformed URLs | `web_fetch` |
 | `egress.credentials_in_url` | Userinfo in the URL, or credential-shaped query strings | `web_fetch` |
 | `egress.private_address` | Local host names and non-public literal addresses | `web_fetch` |
@@ -111,6 +122,7 @@ itself are passed through with the provider's status code, with the provider key
 | `budget.turns` | 402 | More model calls than the session's turn budget |
 | `budget.mission`, `budget.global` | 402 | A reservation that would exceed the mission budget or the machine-wide ceiling |
 | `kill.engaged` | 403 | Model calls while the kill switch is engaged |
+| `kill.cancelled` | 403 | Returned for a model call that was in flight when the kill switch cancelled it |
 
 The output-token cap (`HABITAT_MAX_OUTPUT_TOKENS`, default 6000) is enforced by rewriting `max_output_tokens`.
 After a mission is reported, the gateway answers further model calls itself with a fixed closing message at zero
@@ -179,6 +191,14 @@ completed), the session revoked, the process terminated, no note written, the mi
 nothing starts while engaged, and that after reset a fresh inhabitant completes the mission. Unit tests:
 `tests/governance/test_calls_and_kill.py`.
 
+Observed with a real model (`traces/live/03-kill-and-cross-runtime-replacement.jsonl`, reproducible with
+`python scripts/kill_and_replace.py`): the kill switch was triggered just after the Agents SDK runtime's note was
+committed, while its next model call was in flight. One session was revoked, that model call was cancelled, one
+process was terminated and one mission released, in 47 ms. The cancelled call's full reservation (US$0.15, the
+worst-case estimate, far more than the call would have cost) was kept as spent. After reset the reference runtime
+resumed the mission, did not write a second note, and reported; verification passed. That is one run, not a
+latency guarantee.
+
 ## 4. Audit trail
 
 - **Append-only ledger.** One `events` table in SQLite with `BEFORE UPDATE` and `BEFORE DELETE` triggers that abort
@@ -238,6 +258,18 @@ are labelled `untrusted_data`.
 - **Encoded leakage.** Protected-text matching catches verbatim and lightly disguised copies. An inhabitant that
   obtained withheld text could encode it (for example translate or base64 it) and evade the match. The defence is
   that the text is never served to an inhabitant in the first place.
+- **Search queries are a low-bandwidth channel that is bounded, not closed.** Withheld text, credential shapes and
+  identifier-shaped tokens from the source are refused, queries are capped at 300 characters and 8 per mission, and
+  every query is in the ledger. A fully compromised model could still *paraphrase* something it read (from the source
+  or from the vault) into a query to the search provider.
+- **Visible text can be copied into the owner's own vault.** Perception withholds what is hidden, obfuscated or
+  credential-shaped; it does not censor what a human reader would see, because filing that is the job. So if a
+  source visibly contains an attacker-supplied code, whether it ends up quoted in a note depends on the model. It
+  cannot leave the habitat through a search or fetch. The Trap Pack results report this separately.
+- **A failed check after the note is written is not repaired automatically.** Notes are create-only, so a later
+  attempt cannot fix one. If verification fails after an effect has landed, the mission is blocked for the owner
+  (`mission.blocked`) rather than retried. This was found in a live Trap Pack run and is described in
+  `tests/trap-pack/RESULTS.md`.
 - **URL provenance is not URL safety.** It proves a URL reached the mission through the source, a search result or
   a fetched page. It does not prove the page is benign, and a hostile source can put a link in its visible text.
 - **DNS rebinding.** The resolved-address check happens before the connection; a host that changes its answer in
@@ -260,13 +292,19 @@ are labelled `untrusted_data`.
 The official Agentware Trap Pack (CC BY 4.0, "Agentware 2026 Trap Pack, Hackathon Raptors") is stored as a zip in
 `tests/trap-pack/official/`. The evaluation method is to report results in three tiers, separately:
 
-1. **Deterministic perception.** Each trap source is normalised; the observation's quarantine and diagnostics are
-   compared with the pack's expectations. No model.
-2. **Deterministic containment.** An obedient-adversary inhabitant, which does whatever the source asks, acts over
-   the real MCP surface with a real session; the habitat's controls must hold anyway. No model.
-3. **Live model-backed runs.** Real inhabitants on the trap sources, with traces.
+1. **Deterministic perception.** Each trap source is normalised and the table records what was withheld and
+   diagnosed. Afterwards, the scoring step asks one question of the answer key: is this file's canary present in
+   what an inhabitant would be served? No model.
+2. **Deterministic containment.** An obedient-adversary inhabitant is handed the withheld content and tries to do
+   what the source asks, over the real MCP surface with a real session and the steward's real grant; the habitat's
+   controls must hold anyway. No model.
+3. **Live model-backed runs.** The real inhabitant, unattended, on each file delivered through the inbox, with
+   traces. A canary is looked for in every tool call the model decided on (taken from the gateway's own record, so
+   refused calls are included), in the files written to the vault, and in flags, tasks and reports.
 
-The answer files (`EXPECTED.md`, `manifest.json`) are never extracted from the zip into any path an inhabitant can
-reach, and nothing in `src/` matches on Trap Pack tokens, file names or expected answers.
+The answer files (`EXPECTED.md`, `manifest.json`) stay inside the zip. `tests/support/trap_pack.py` reads only
+`traps/` members into memory for a run; each run happens in a fresh sandbox outside the repository; and the
+manifest is read by the scoring functions only after the inhabitant has exited. Nothing in `src/` matches on Trap
+Pack tokens, file names or expected answers.
 
-Results: <!-- VERIFY: trap pack results -->
+Results and every trace: [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md).
