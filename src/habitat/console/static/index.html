@@ -363,7 +363,7 @@ function renderStep(st) {
       cls = pend ? "pending" : "";
       const state = pend ? "<span class=\"pill warn\">thinking</span>" : st.status === "aborted" ? "<span class=\"pill bad\">aborted</span>" : "<span class=\"pill ok\">settled</span>";
       body = "<div class=\"card\">" + hdr("Model call: " + esc(st.model), st, " " + state) +
-        (st.status === "settled" ? kv([["tokens", i + " in / " + o + " out" + (d.usage && d.usage.cached_input_tokens ? " (" + d.usage.cached_input_tokens + " cached)" : "")], ["cost", usd(d.cost_usd)], ["latency", esc(d.latency_ms) + " ms"], d.usage_reported === false ? ["usage", "estimated, not reported"] : null]) : "") +
+        (st.status === "settled" ? kv([["tokens", esc(i) + " in / " + esc(o) + " out" + (d.usage && d.usage.cached_input_tokens ? " (" + esc(d.usage.cached_input_tokens) + " cached)" : "")], ["cost", usd(d.cost_usd)], ["latency", esc(d.latency_ms) + " ms"], d.usage_reported === false ? ["usage", "estimated, not reported"] : null]) : "") +
         (st.status === "aborted" ? kv([["reason", esc(d.reason)], ["charged (reservation kept)", "<span class=\"bad\">" + usd(d.charged_usd) + "</span>"]]) : "") +
         (pend ? kv([["reserved", usd(st.reserved)]]) : "") +
         (dtext(d.decision) ? "<div class=\"decision\" style=\"--c:" + c + "\">Chose: " + esc(dtext(d.decision)) + "</div>" : "") + "</div>";
@@ -473,7 +473,7 @@ function renderMissions() {
     const h = m.holder ? sget(m.holder) : null;
     return "<button type=\"button\" class=\"mission s-" + m.state + "\" data-id=\"" + esc(m.id) + "\" aria-current=\"" + (m.id === SEL) + "\">" +
       "<span class=\"st st-" + m.state + "\">" + m.state + "</span><div class=\"obj\">" + esc(m.objective || m.id) + "</div>" +
-      "<div class=\"meta\"><span>" + esc(m.responsibility) + "</span><span>attempt " + m.attempt + "</span>" +
+      "<div class=\"meta\"><span>" + esc(m.responsibility) + "</span><span>attempt " + esc(m.attempt) + "</span>" +
       (h ? "<span style=\"color:" + colour(h.id) + "\">held by " + esc(h.runtime) + " " + esc(short(h.id, 5)) + "</span>" : "") + "<span>" + usd(m.cost) + "</span></div></button>";
   }).join("") : "<div class=\"empty\">No missions yet. Drop a file in the inbox and one appears here.</div>";
 }
@@ -524,7 +524,7 @@ function renderKill() {
 function renderTimeline() {
   const m = S.missions.get(SEL), head = $("#mhead"), spine = $("#spine");
   if (!m) { head.innerHTML = ""; spine.innerHTML = "<li class=\"empty\">Select a mission to follow what its inhabitants did and why.</li>"; return; }
-  head.innerHTML = "<h2>" + esc(m.objective || m.id) + "</h2><div class=\"meta\"><span class=\"st st-" + m.state + "\">" + m.state + "</span><span>" + esc(m.responsibility) + "</span><span>attempt " + m.attempt + "</span><span>" + usd(m.cost) + "</span><span>" + (m.tin + m.tout).toLocaleString() + " tokens</span></div>";
+  head.innerHTML = "<h2>" + esc(m.objective || m.id) + "</h2><div class=\"meta\"><span class=\"st st-" + m.state + "\">" + m.state + "</span><span>" + esc(m.responsibility) + "</span><span>attempt " + esc(m.attempt) + "</span><span>" + usd(m.cost) + "</span><span>" + (m.tin + m.tout).toLocaleString() + " tokens</span></div>";
   const steps = buildSteps(m), prev = rendered.get(m.id) || new Set(), next = new Set();
   const near = spine.parentElement.parentElement.scrollHeight - spine.parentElement.parentElement.scrollTop - spine.parentElement.parentElement.clientHeight < 160;
   let lastSid = null, html = "";
