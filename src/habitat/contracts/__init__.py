@@ -6,7 +6,11 @@ packages do not import each other's internals. The composition root (``habitat.a
 from .capabilities import (
     ALL_TOOLS,
     CHECKPOINT,
+    CONVERSATION_HISTORY,
     EFFECT_TOOLS,
+    KERNEL_TOOLS,
+    SAY,
+    RuleFn,
     FLAG,
     ORIENT,
     REMEMBER,
@@ -23,6 +27,8 @@ from .capabilities import (
     CapabilityContext,
     CapabilityResult,
 )
+from .conversation import ConversationStore, Message, Thread
+from .world import Organ
 from .common import (
     BudgetExceeded,
     HabitatError,
@@ -67,7 +73,9 @@ from .missions import (
     Budget,
     Check,
     Checkpoint,
+    DetectContext,
     Grant,
+    TriggerHit,
     Mission,
     MissionService,
     MissionState,

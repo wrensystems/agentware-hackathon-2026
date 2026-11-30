@@ -116,6 +116,15 @@ class HabitatPolicy:
         self._kill_engaged = kill_engaged
         self._sessions = sessions
         self._missions = missions
+        self._rules: dict[str, Any] = {}
+
+    def register(self, capability: str, rule: Any = None) -> None:
+        """Make a capability known to policy. ``rule`` is its own pure rule (``RuleFn``) or None. The common
+        checks — kill switch, session, lease, grant, protected content in every string argument — always
+        apply first; a registered capability can add restrictions, never remove these."""
+        if not isinstance(capability, str) or not capability or capability in cap.ALL_TOOLS:
+            raise ValueError(f"cannot register {capability!r}")
+        self._rules[capability] = rule
 
     def decide(self, *, session: Session, mission: Mission, capability: str, args: dict[str, Any]) -> PolicyDecision:
         try:
@@ -164,10 +173,22 @@ class HabitatPolicy:
             _deny("args.invalid", "Arguments must be an object.")
 
         # 5. per capability
-        handler = getattr(self, f"_cap_{capability}", None)
-        if handler is None or capability not in cap.ALL_TOOLS:
+        if capability in cap.ALL_TOOLS:
+            handler = getattr(self, f"_cap_{capability}", None)
+            if handler is None:
+                _deny("grant.capability", f"'{capability}' is not a habitat capability.")
+            handler(session, mission, args)
+            return
+        if capability not in self._rules:
             _deny("grant.capability", f"'{capability}' is not a habitat capability.")
-        handler(session, mission, args)
+        # A registered capability (an organ's, or a kernel service tool): nothing protected may ride in any
+        # argument, then its own rule decides.
+        self._no_protected_in_args(mission, args)
+        rule = self._rules[capability]
+        if rule is not None:
+            decision = rule(mission, args)
+            if decision is not None and not decision.allow:
+                raise _Deny(str(decision.rule), str(decision.reason), bool(decision.needs_owner))
 
     # --- helpers ----------------------------------------------------------------------------------
     @staticmethod

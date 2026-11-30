@@ -55,3 +55,38 @@ The demonstration job is Vault Steward, registered as one *responsibility* — t
 | `habitat.console` | `create_console_routes(*, ledger, state, kill) -> list[Route]` |
 | `habitat.world` | `seed_world(home, memory) -> None` |
 | `habitat.responsibilities.vault_steward` | `build(vault_root) -> Responsibility` |
+
+## Expansion (branch `expansion`): the habitat beyond one job
+
+The qualified Agentware milestone is tagged `agentware-milestone-1`; do not break what it demonstrates. Expansion
+work targets the **`expansion`** branch (open PRs with `--base expansion`), not `main`.
+
+Vault Steward is one responsibility. The habitat is being broadened into an environment a person can talk to and
+that can perceive and act across several territories of their (synthetic) life. Read before working on it:
+`src/habitat/contracts/world.py` (organs), `conversation.py`, `capabilities.py` (`RuleFn`, registry),
+`missions.py` (`Responsibility.on_message`, `detect`, `Mission.context`, `Grant.limits`), `memory.py` (`domain`,
+`occurred_at`), and `docs/API.md` (the owner API the interface uses).
+
+Additional rules for expansion work:
+
+- **An organ attaches without editing the kernel, the surface or the policy engine.** It supplies state,
+  capabilities (each with its own pure `rule`), owner actions and an honest `simulated` flag.
+- **Simulations are labelled and stateful.** A simulated device has real, inspectable state that changes when an
+  inhabitant acts. It is never described as hardware or as an external service, in code, UI or docs.
+- **Everything is synthetic.** The owner is the fictional Odile Pemberthy (see
+  `src/habitat/world/profiles/researcher/`). Never touch real accounts, the real Obsidian vault, or the host
+  beyond the habitat's own state directory.
+- **Dates in sample data are relative to "now"** (generated at seed time from an injected clock), so "last night"
+  means something whenever the habitat is started.
+- **Effects are attributed.** Any change to the owner's world emits `world.changed` with the actor
+  (`owner`, `inhabitant:<session>`, `habitat`).
+
+Additional factories:
+
+| Package | Public factory |
+| --- | --- |
+| `habitat.organs.calendar` | `create_calendar(db, ledger) -> Organ` |
+| `habitat.organs.tasks` | `create_tasks(db, ledger) -> Organ` |
+| `habitat.organs.home` | `create_home(db, ledger) -> Organ` (simulated) |
+| `habitat.life` | `create_life(db, ledger, memory) -> Organ` plus `ingest(filename, content) -> IngestResult`, `signals(now) -> list[dict]` |
+| `habitat.conversation` | `create_conversations(db, ledger) -> ConversationStore` |

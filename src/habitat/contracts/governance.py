@@ -103,6 +103,11 @@ class Policy(Protocol):
         """Pure decision, no side effects, no model. Must be total: any exception is a denial."""
         ...
 
+    def register(self, capability: str, rule: Any = None) -> None:
+        """Make a capability beyond the original twelve known to policy, with its own rule (``RuleFn``) or
+        none. An unregistered name is always denied. The common checks apply to every capability."""
+        ...
+
 
 class CallRecord(BaseModel):
     call_id: str

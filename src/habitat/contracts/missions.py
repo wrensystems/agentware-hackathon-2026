@@ -38,6 +38,9 @@ class Grant(BaseModel):
     web_search: bool = False
     web_fetch: bool = False
     budget: Budget = Field(default_factory=Budget)
+    # Per-capability parameters read by capability rules, e.g. {"home": {"devices": ["study_lamp"], ...}}.
+    # Like everything in a grant: fixed when the mission is created, and nothing read later can change it.
+    limits: dict[str, Any] = Field(default_factory=dict)
 
 
 class MissionState(str, Enum):
@@ -61,6 +64,9 @@ class Mission(BaseModel):
     lease_session: str | None = None
     lease_expires: datetime | None = None
     dedupe_key: str | None = None
+    # Why this mission exists, set by the habitat when it is created: e.g. {"thread_id": ..., "message_id": ...}
+    # for a conversation turn, {"trigger": "morning", ...} for a detected or scheduled one. Habitat-written.
+    context: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
     outcome: str | None = None                    # inhabitant-reported outcome: done | blocked | failed
@@ -121,8 +127,37 @@ class VerifyContext:
 
 
 @dataclass(frozen=True)
+class TriggerHit:
+    """One reason, found by deterministic code, for work to exist."""
+
+    dedupe_key: str                               # the same hit found twice must not create two missions
+    objective: str
+    context: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class DetectContext:
+    """What a responsibility's ``detect`` may look at. Read-only views; no model, no network."""
+
+    now: datetime
+    memory: Any                                   # MemoryService
+    world: dict[str, dict[str, Any]]              # organ name -> its ``state()`` snapshot
+    events: Callable[..., list[Event]]            # ledger.read
+
+
+@dataclass(frozen=True)
 class Responsibility:
-    """A standing job registered with the habitat. The core knows nothing about any particular one."""
+    """A standing job registered with the habitat. The core knows nothing about any particular one.
+
+    Work for a responsibility can come into existence in three deterministic ways, and a responsibility may
+    use any of them:
+
+    * a source lands in the inbox and ``accepts(observation)`` is true;
+    * the owner says something and ``on_message`` is true (one mission per owner message);
+    * ``detect(ctx)`` returns hits — schedules, thresholds over observations, changes in the world.
+
+    No model decides that work exists. A model only ever does work the habitat has already created.
+    """
 
     name: str
     description: str
@@ -132,6 +167,9 @@ class Responsibility:
     objective: Callable[[Observation], str]       # one-line objective for a given observation
     verify: Callable[[VerifyContext], VerificationResult]
     tags: tuple[str, ...] = field(default_factory=tuple)
+    on_message: bool = False                      # answers the owner in conversation
+    detect: Callable[[DetectContext], list[TriggerHit]] | None = None
+    interactive: bool = False                     # the owner is waiting: run ahead of background work
 
 
 @runtime_checkable
@@ -147,6 +185,7 @@ class MissionService(Protocol):
         observation_id: str | None = None,
         objective: str,
         dedupe_key: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> Mission:
         """Create a pending mission with the responsibility's grant. If ``dedupe_key`` matches an existing
         mission, return that mission unchanged (duplicate events must not create duplicate work)."""

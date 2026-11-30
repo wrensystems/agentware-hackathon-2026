@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS missions (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     outcome TEXT,
-    summary TEXT
+    summary TEXT,
+    context_json TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS missions_state ON missions(state, created_at);
 CREATE TABLE IF NOT EXISTS checkpoints (
@@ -78,6 +79,7 @@ def _row_to_mission(row: Any) -> Mission:
         updated_at=_dt(row["updated_at"]),
         outcome=row["outcome"],
         summary=row["summary"],
+        context=json.loads(row["context_json"] or "{}") if "context_json" in row.keys() else {},
     )
 
 
@@ -87,6 +89,8 @@ class SqliteMissionService:
         self._ledger = ledger
         self._now = now
         self._db.script(_DDL)
+        if "context_json" not in {r["name"] for r in self._db.query("PRAGMA table_info(missions)")}:
+            self._db.execute("ALTER TABLE missions ADD COLUMN context_json TEXT NOT NULL DEFAULT '{}'")
         self._responsibilities: dict[str, Responsibility] = {}
         self._reg_lock = threading.Lock()
 
@@ -143,6 +147,7 @@ class SqliteMissionService:
         observation_id: str | None = None,
         objective: str,
         dedupe_key: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> Mission:
         resp = self.responsibility(responsibility)
         grant = resp.grant.model_copy(deep=True)
@@ -159,15 +164,16 @@ class SqliteMissionService:
                 observation_id=observation_id,
                 grant=grant,
                 dedupe_key=dedupe_key,
+                context=dict(context or {}),
                 created_at=now,
                 updated_at=now,
             )
             db.execute(
                 "INSERT INTO missions(id, responsibility, objective, observation_id, state, grant_json, attempt,"
-                " dedupe_key, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                " dedupe_key, created_at, updated_at, context_json) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     mission.id, mission.responsibility, objective, observation_id, MissionState.PENDING.value,
-                    grant.model_dump_json(), 0, dedupe_key, _iso(now), _iso(now),
+                    grant.model_dump_json(), 0, dedupe_key, _iso(now), _iso(now), json.dumps(mission.context),
                 ),
             )
             self._ledger.append(
@@ -178,6 +184,7 @@ class SqliteMissionService:
                     "objective": objective,
                     "observation_id": observation_id,
                     "grant": grant.model_dump(mode="json"),
+                    "context": mission.context,
                 },
             )
         return mission

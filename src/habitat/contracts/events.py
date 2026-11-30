@@ -55,6 +55,19 @@ class K:
     KILL_TRIGGERED = "kill.triggered"            # data: reason
     KILL_COMPLETED = "kill.completed"            # data: sessions_revoked[], calls_cancelled[], processes_terminated[]
     KILL_RESET = "kill.reset"
+    # conversation (the owner and whoever is inhabiting)
+    OWNER_SAID = "conversation.owner_said"       # data: thread_id, message_id, text
+    INHABITANT_SAID = "conversation.inhabitant_said"  # data: thread_id, message_id, text, runtime
+    # the owner's world (organs)
+    WORLD_CHANGED = "world.changed"              # data: organ, change, detail{}, simulated; actor = owner | inhabitant:<id> | habitat
+    TRIGGER_FIRED = "trigger.fired"              # data: responsibility, dedupe_key, objective, context{}
+    # owner authority
+    APPROVAL_REQUESTED = "approval.requested"    # data: approval_id, capability, rule, reason, args_preview
+    APPROVAL_GRANTED = "approval.granted"        # data: approval_id   (actor = owner)
+    APPROVAL_DENIED = "approval.denied"          # data: approval_id   (actor = owner)
+    APPROVAL_USED = "approval.used"              # data: approval_id, call_id
+    MEMORY_ADDED = "memory.added"                # data: record_id, kind, domain, source   (owner or ingestion)
+    MEMORY_REVISED = "memory.revised"            # data: record_id, status   (actor = owner)
     BUDGET_EXHAUSTED = "budget.exhausted"        # data: scope, spent_usd, ceiling_usd
     NOTE = "habitat.note"                        # free-form operational note; data: message
 
