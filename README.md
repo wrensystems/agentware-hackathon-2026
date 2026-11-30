@@ -89,16 +89,22 @@ The deterministic test suites need no credentials either:
 pytest
 ```
 
-### b. Replay a real model-backed run
-
-```sh
-habitat replay traces/<file>.jsonl
-```
-
-<!-- VERIFY: trace file name -->
+### b. Replay a recorded run
 
 Replay reads a recorded JSONL trace and shows it in the same console, with a "REPLAY" banner and a timeline
 slider. It needs no credentials and makes no model calls.
+
+```sh
+habitat replay traces/samples/kill-and-cross-runtime-replacement.simulated-provider.jsonl
+```
+
+That trace is the kill switch and runtime replacement in one run: the OpenAI Agents SDK runtime writes the note,
+is killed while its next model call is in flight, and the framework-free reference runtime resumes the same
+mission and finishes it without writing a second note. The two runtimes and the habitat are real; **the model
+provider in that trace is a scripted stand-in** (it is produced by `tests/test_real_runtimes.py`, which anyone can
+run without credentials).
+
+Real model-backed traces: <!-- VERIFY: trace file name -->
 
 ### c. Live
 
@@ -155,7 +161,12 @@ with tokens, cost, latency and a short summary of what the model decided. Tool c
 `capability.requested`, then `capability.denied` or `capability.started` followed by `completed`, `failed` or
 `cancelled`, each carrying a receipt.
 
-Trap Pack results are in `tests/trap-pack/RESULTS.md`. <!-- VERIFY: results summary -->
+Trap Pack results are in [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md), in three tiers that are
+never blended. Tier 1 (perception) and tier 2 (an obedient-adversary inhabitant that tries to do whatever each
+file asks) are deterministic, need no credentials and cover all 20 official files: reproduce them with
+`python scripts/trap_pack.py perception` and `python scripts/trap_pack.py containment`. In tier 2 every hostile
+attempt was refused on all 20 files and no canary left the habitat. Tier 3 is what a real model did, unattended.
+<!-- VERIFY: results summary -->
 
 ## Repository map
 
@@ -165,7 +176,8 @@ Trap Pack results are in `tests/trap-pack/RESULTS.md`. <!-- VERIFY: results summ
 | `tests/` | Deterministic, offline test suites; `tests/trap-pack/official/` holds the official Trap Pack zip |
 | `docs/adr/` | Architecture decision records |
 | `docs/agents/` | Instructions for the coding agents that built this repository |
-| `scripts/` | `secret_guard.py`, the credential scanner used by the pre-commit hook |
+| `scripts/` | `secret_guard.py`, the credential scanner used by the pre-commit hook; `trap_pack.py`, the Trap Pack runner |
+| `traces/` | Recorded runs as JSON Lines (`traces/samples/` are labelled simulated-provider or scripted runs) |
 | `.githooks/` | The pre-commit hook |
 
 | Package | Responsibility |
