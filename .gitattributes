@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary
+# Hostile test inputs are byte-exact fixtures (one is deliberately mis-encoded): never normalise them.
+tests/trap-pack/official/** -text
+tests/fixtures/raw/** -text
