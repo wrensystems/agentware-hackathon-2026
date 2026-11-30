@@ -24,3 +24,5 @@ mission if it was reported, or releases it if it was not. Missions run one at a 
 - Each attempt pays process start-up cost and re-orients from scratch; there is no warm context across attempts.
 - Sequential missions keep the design simple but limit throughput. Running missions concurrently would need the
   supervisor, the vault's git lock and the spend checks to be reviewed for contention.
+
+See also: [ADR 0009](0009-conversation-is-habitat-state-a-turn-is-a-mission.md) and [ADR 0010](0010-work-begins-deterministically-inbox-message-detector.md); since the expansion the supervisor runs up to three missions at once.
