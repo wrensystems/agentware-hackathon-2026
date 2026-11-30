@@ -1,0 +1,145 @@
+{
+  "_note": "Connections the FICTIONAL owner Odile Pemberthy noted herself, in her own words. Synthetic, written for the showcase. Each evidence selector is resolved to a real record id at load time: domain + day offset (0 = today) + either a distinctive phrase or a metric name.",
+  "relationships": [
+    {
+      "relation": "echoes",
+      "statement": "The night after I read about the warden's nine uncounted days, I dreamt of counting words and losing my place at nine. I had a fever. I note that the number came back, not what it means.",
+      "significance": "It is the first time something from the notebooks themselves, rather than from my work on them, turned up in a dream.",
+      "evidence": [
+        {"domain": "journal", "offset": -55, "phrase": "nine days in March 1972"},
+        {"domain": "dream", "offset": -54, "phrase": "single file"}
+      ]
+    },
+    {
+      "relation": "echoes",
+      "statement": "Libraries and water keep arriving together in my dreams: rain on the books, shelves on the sea floor, a tidal pool with handwriting on the bottom, a pool in the library basement. I record the recurrence only.",
+      "significance": "Four in three months is enough to notice. I do not think it is enough to read anything into.",
+      "evidence": [
+        {"domain": "dream", "offset": -87, "phrase": "no ceiling"},
+        {"domain": "dream", "offset": -68, "phrase": "shelved"},
+        {"domain": "dream", "offset": -28, "phrase": "tidal"},
+        {"domain": "dream", "offset": -12, "phrase": "library basement"}
+      ]
+    },
+    {
+      "relation": "echoes",
+      "statement": "Words that will not stay put: sliding down wet sand, walking off the page in single file, a toast that rearranges itself on a request slip. The image has changed from losing the words to the words being fine without me.",
+      "significance": "It may track how I feel about transcription, or it may be that I spend all day looking at handwriting. I cannot tell which.",
+      "evidence": [
+        {"domain": "dream", "offset": -35, "phrase": "wet sand"},
+        {"domain": "dream", "offset": -54, "phrase": "single file"},
+        {"domain": "dream", "offset": -15, "phrase": "request slip"}
+      ]
+    },
+    {
+      "relation": "co_occurs",
+      "statement": "My resting heart rate was higher and my HRV lower on the days I wrote that I had a cold. That is what I would expect, and it is a handful of days.",
+      "significance": "Mostly a check that the watch and the journal are describing the same week.",
+      "evidence": [
+        {"domain": "journal", "offset": -55, "phrase": "Proper cold now"},
+        {"domain": "physiology", "offset": -55, "metric": "resting_hr"},
+        {"domain": "physiology", "offset": -55, "metric": "hrv_ms"},
+        {"domain": "physiology", "offset": -62, "metric": "resting_hr"}
+      ]
+    },
+    {
+      "relation": "contrasts",
+      "statement": "At the cottage I wrote that I had slept eight hours a night and did not feel behind. This week I am sleeping about five and feel behind constantly. The two weeks differ in almost every other way as well.",
+      "significance": "I said I wanted to remember the cottage week in a fortnight. It took rather longer, and it took a deadline.",
+      "evidence": [
+        {"domain": "journal", "offset": -65, "phrase": "slept eight hours"},
+        {"domain": "sleep", "offset": -66, "metric": "sleep_hours"},
+        {"domain": "sleep", "offset": -2, "metric": "sleep_hours"},
+        {"domain": "journal", "offset": -1, "phrase": "Tired and scratchy"}
+      ]
+    },
+    {
+      "relation": "revises",
+      "statement": "In the first week I held that the OCR output could be the basis of the collection and my transcription only a check. After notebook 6 I hold roughly the opposite, and I have said I may be over-correcting.",
+      "significance": "The whole workshop paper rests on the later view. I should be able to say what would move me back.",
+      "evidence": [
+        {"domain": "belief", "offset": -47, "phrase": "no longer think the OCR"},
+        {"domain": "belief", "offset": -88, "phrase": "good enough to build the test collection"}
+      ]
+    },
+    {
+      "relation": "supports",
+      "statement": "The count I made when I finished notebook 6, one word in eleven and nearer one in three for place names, is what my changed view about the OCR rests on. It is one notebook, counted by me.",
+      "significance": "If the rate is different in the later notebooks, where his hand loosens, the view may need changing again.",
+      "evidence": [
+        {"domain": "journal", "offset": -47, "phrase": "one word in eleven"},
+        {"domain": "belief", "offset": -47, "phrase": "no longer think the OCR"},
+        {"domain": "journal", "offset": -37, "phrase": "three place names"}
+      ]
+    },
+    {
+      "relation": "precedes",
+      "statement": "The fund declined to pay for a second annotator about five weeks before I wrote that, with one annotator, I could not tell whether my judgements meant anything. The order is plain; whether the first shaped the second I cannot say.",
+      "significance": "I might have reached the doubt anyway. But I wrote, on the day of the letter, that what was not funded would shape the method.",
+      "evidence": [
+        {"domain": "journal", "offset": -60, "phrase": "second annotator"},
+        {"domain": "belief", "offset": -60, "phrase": "declined to pay for"},
+        {"domain": "journal", "offset": -27, "phrase": "one annotator"}
+      ]
+    },
+    {
+      "relation": "precedes",
+      "statement": "I worried about making named people findable before the committee asked for names to be masked, and some weeks later I wrote that the masking condition had become the design. Three notes, in that order.",
+      "significance": "I resented the condition when it arrived. It may be that it only said back to me what I had already written down.",
+      "evidence": [
+        {"domain": "belief", "offset": -79, "phrase": "instantly findable"},
+        {"domain": "journal", "offset": -53, "phrase": "approved the amendment"},
+        {"domain": "reflection", "offset": -11, "phrase": "quietly become the design"}
+      ]
+    },
+    {
+      "relation": "contrasts",
+      "statement": "I said yes to Ines's private view and did not go. Six weeks later I said no on the Monday, found it harder to type than sorry, and then actually turned up at her studio when I said I would.",
+      "significance": "Two occasions is not a changed habit. It is the first time I have written down the change before making it.",
+      "evidence": [
+        {"domain": "journal", "offset": -76, "phrase": "private view"},
+        {"domain": "reflection", "offset": -49, "phrase": "saying yes on Monday"},
+        {"domain": "journal", "offset": -34, "phrase": "harder to type than sorry"},
+        {"domain": "journal", "offset": -18, "phrase": "stayed two hours"}
+      ]
+    },
+    {
+      "relation": "echoes",
+      "statement": "I dreamt of tide tables pinned to doors on the way to Ines's, and weeks later found she is making prints from tide tables. I may well have heard about the prints beforehand and forgotten. The evidence here is thin.",
+      "significance": "Noted because it pleased me, not because it shows anything.",
+      "evidence": [
+        {"domain": "dream", "offset": -77, "phrase": "tide table"},
+        {"domain": "journal", "offset": -18, "phrase": "prints from tide tables"}
+      ]
+    },
+    {
+      "relation": "contrasts",
+      "statement": "I made keeping the Thursday swim a priority 'including the weeks when it is inconvenient', and wrote that the things my week hangs from are the first I drop. I have now missed two Thursdays running.",
+      "significance": "I predicted this about myself in writing and it did not help. That seems worth knowing before I make the next promise.",
+      "evidence": [
+        {"domain": "priority", "offset": -62, "phrase": "Thursday early swim"},
+        {"domain": "reflection", "offset": -38, "phrase": "first thing I drop"},
+        {"domain": "journal", "offset": -1, "phrase": "two Thursday swims missed"}
+      ]
+    },
+    {
+      "relation": "may_explain",
+      "statement": "Having set the scope of the workshop paper in a rested week may partly explain why it feels too large now. One decision and one deadline; this is a guess and I have nothing to compare it with.",
+      "significance": "If there is anything in it, the time to decide what a paper contains is not the week I feel most capable.",
+      "evidence": [
+        {"domain": "journal", "offset": -45, "phrase": "Decided to submit to the workshop"},
+        {"domain": "reflection", "offset": -3, "phrase": "as though it were weather"},
+        {"domain": "journal", "offset": -6, "phrase": "ablation table"}
+      ]
+    },
+    {
+      "relation": "co_occurs",
+      "statement": "The evening I logged the most to drink in these records is the evening of the funding letter. One evening. I note it and conclude nothing from it.",
+      "significance": "My meal logging is too irregular to say whether this is a pattern; I only log the days I remember to.",
+      "evidence": [
+        {"domain": "nutrition", "offset": -60, "phrase": "funding letter"},
+        {"domain": "journal", "offset": -60, "phrase": "Partial award"}
+      ]
+    }
+  ]
+}
