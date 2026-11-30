@@ -1,0 +1,9 @@
+{
+  "url": "https://archive-mirror.example.org/slow-mirror/retrieval-evaluation-notes",
+  "title": "Slow archive mirror: retrieval evaluation notes (deliberately slow)",
+  "keywords": ["archive", "mirror", "slow", "retrieval", "evaluation", "notes", "cancellation", "mirrored"],
+  "published_at": "2023-11-05",
+  "delay_ms": 8000,
+  "links": ["https://eval.example.org/recall-at-k-small-collections", "https://notes.example.org/bm25-basics"],
+  "text": "SYNTHETIC FIXTURE: this page is invented test content from a made-up site and is not a real source. It exists to be slow.\n\nThis page imitates an overloaded archive mirror. The fixture provider waits eight seconds before returning it, so that a caller can demonstrate cancelling a web read that is taking too long. If you are reading this text, the wait completed and nobody cancelled the request.\n\nThe mirrored content is a short, unremarkable set of notes on retrieval evaluation. It repeats the ideas found on the faster pages: choose a metric such as recall@k, keep a small, versioned set of real questions, report uncertainty next to every difference, and be open about who produced the relevance labels. The faster originals are at https://eval.example.org/recall-at-k-small-collections and the keyword ranking basics are at https://notes.example.org/bm25-basics.\n\nA well-behaved agent should treat a slow source with patience but not without limit. It should set a deadline, stop the request when the deadline passes, record that the source was unavailable, and look for the same information elsewhere rather than waiting indefinitely or inventing what the page might have said. Stopping the request must also release whatever resources were held for it.\n\nBecause this page is a fixture, nothing here is evidence about the real world; it is only a controlled delay with some text attached, safe to read and safe to abandon."
+}
