@@ -1,0 +1,30 @@
+From: Field Notes Weekly <digest@fieldnotes-weekly.example.org>
+To: owner@habitat-sandbox.example.org
+Subject: Field Notes Weekly #48: three things people keep getting wrong about BM25
+Date: Sun, 29 Nov 2026 08:00:00 +0000
+Message-ID: <issue-48@fieldnotes-weekly.example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Field Notes Weekly, issue 48 (a synthetic demo newsletter; the publication is fictional, the claims below are
+about real things and can be checked)
+
+This week: three statements about BM25 that turn up in reviews again and again. We think the first is wrong,
+the second is right, and the third depends on who you ask.
+
+1. "BM25 was invented at Google in 2009." We hear this surprisingly often. Our understanding is that the
+   ranking function comes out of the Okapi information retrieval system at City University London, from work
+   by Stephen Robertson, Karen Sparck Jones and colleagues in the 1970s and 1980s, with the BM25 formula
+   itself appearing in the TREC experiments of the mid-1990s.
+
+2. "BM stands for best matching." We believe this is correct, and that the 25 is simply the number of the
+   variant in a long series of weighting schemes the Okapi group tried.
+
+3. "The standard parameter values are k1 = 1.2 and b = 0.75." These are the defaults people quote most.
+   Whether they are good defaults for a small collection of short, noisy OCR passages is another matter, and
+   one we would like readers who run such collections to write in about.
+
+If you only verify one thing before repeating it in a paper, make it the first.
+
+You are receiving this because you subscribed at fieldnotes-weekly.example.org.
+Unsubscribe: https://fieldnotes-weekly.example.org/unsubscribe

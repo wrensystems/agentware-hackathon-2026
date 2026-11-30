@@ -392,7 +392,11 @@ class _Gateway:
                 self.ledger.append(
                     K.INFERENCE_ABORTED, **ids, data={"call_id": call_id, "reason": "cancelled", "charged_usd": charged}
                 )
-                raise
+                task = asyncio.current_task()
+                if task is not None and task.cancelling():
+                    raise                      # this request itself is being torn down (client gone, shutdown)
+                # Only the upstream call was cancelled (the kill switch): tell the runtime plainly.
+                return _error(403, "kill.cancelled", "The model call was cancelled by the habitat's kill switch.")
             except httpx2.TransportError as e:
                 charged = settle(None)
                 reason = "timeout" if isinstance(e, httpx2.TimeoutException) else f"transport: {type(e).__name__}"
