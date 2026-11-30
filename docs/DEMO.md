@@ -108,14 +108,20 @@ habitat --home ./try-home serve
 ```
 
 `serve` seeds `./try-home` on first use. Open <http://127.0.0.1:8642/>. A banner says the home is simulated. The
-header shows spend against the ceiling and the **Stop everything** button.
+header shows spend against the ceiling and the **Stop everything** control. The interface used before the final
+campaign is still at <http://127.0.0.1:8642/classic>; the steps below use the new one.
 
 ### 2. Look around
 
+- **Today**: decisions waiting for you (none yet), what was noticed in your records, what was said unprompted, and
+  the days ahead.
 - **World**: the calendar (fixed and flexible events), the task list, and the simulated flat with its devices.
-- **Charges**: the four responsibilities, what triggers each one, and the authority each is granted.
-- **Authority**: pending approvals (none yet), spend, and the capability table with effectful and simulated tools
-  marked.
+- **Automations** (the interface's name for responsibilities): the five automations, what starts each one, and
+  the grant each is given.
+- **Connections**: each connector with its status (connected, available, experimental, simulated, planned or
+  error) and what it needs. Planned ones have no actions.
+- **Settings**: the provider as reported (never the key), who answers next, budgets and spend, and **Speaking
+  first** (proactivity).
 
 ### 3. Ask a cross-domain question
 
@@ -146,8 +152,11 @@ refused with `home.owner_only`, and no approval is recorded: no approval can unl
 
 ### 6. Approve it
 
-Open **Authority**. The pending approval shows the capability and arguments. Approve it. The habitat carries out
-that exact `calendar_move` itself; no inhabitant is summoned. The call moves in **World**, and a habitat message in
+An approval card appears in the conversation (and in **Today**), headed **Needs your decision**, with a
+plain-language summary of the request and the reason it was refused; **See the exact request** shows the
+capability, rule and arguments. Press **Allow once**. The habitat re-checks the request against current state and,
+since only the rule you approved still objects, carries out that exact `calendar_move` itself; no inhabitant is
+summoned. The call moves in **World**, and a habitat message in
 the conversation says it was carried out. In `/activity` the call appears with actor `owner`.
 
 ### 7. Change the runtime and ask what was just discussed
@@ -160,15 +169,18 @@ example `reference` if `openai-agents` answered), then ask:
 A different runtime, in a new process, answers from the conversation the habitat keeps. In trace 07 it said it was
 a different runtime with no memory of its own and that the habitat keeps the conversation.
 
-### 8. Accept a proposal
+### 8. Accept a proposal, and look at connections
 
-Open **Understanding**. Records are grouped by domain and typed (observation, self-report, interpretation and so
-on), each with its source. Proposed interpretations are shown at the top. Accept or reject one. Only active records
-are served to later inhabitants as your context.
+Open **Memory**. Records are typed (observation, self-report, interpretation and so on), each with its source, and
+proposed readings are kept apart. Accept or reject one. Only active records are served to later inhabitants as your
+context. **Memory -> Connections** shows relationships between records that an inhabitant proposed with `relate`,
+each linked to the records it cites as evidence, with who proposed it and their confidence; if none has been
+proposed yet, the view says so. Recording a connection of your own is possible through `POST /api/relationships`,
+not from the interface in this build.
 
 ### 9. Watch a check-in arrive
 
-Open **Charges** and press **Run now** on `wellbeing_checkin`. The habitat evaluates its detector against the
+Open **Automations** and press **Run now** on `wellbeing_checkin`. The habitat evaluates its detector against the
 seeded records; on the seeded data it finds signals (several short nights, lower heart-rate variability) and
 creates one check-in mission covering them. **Run now** works with `HABITAT_PROACTIVE=0`: that setting only stops
 the habitat evaluating detectors on its own. A message then appears in the thread labelled **Said unprompted**,
@@ -178,10 +190,20 @@ day, so pressing **Run now** again creates nothing new.
 
 Without `HABITAT_PROACTIVE=0` the habitat evaluates detectors itself about every 20 seconds, so the check-in
 arrives unasked within roughly a minute of starting, and a morning briefing is created if it is between 06:30 and
-11:30 local time.
+11:30 local time, subject to the preferences in step 10.
 
-These steps were run against a live habitat while building it (traces 07 and 08 are those runs), but not as one
-uninterrupted pass on a fresh home in exactly this order.
+### 10. Set when it may speak first
+
+Open **Settings -> Speaking first**. Turn it off or on, set quiet hours (default 22:00 to 07:00 local), the number
+of unprompted messages per day (default 3), or snooze it for 1 or 8 hours. These are enforced in `Habitat.detect`;
+held-back work is recorded in the ledger with the reason. **Run now** in Automations is you asking, so it is not
+held back; files arriving in the inbox and conversation are never held back.
+
+Steps 1 to 9 were run against a live habitat while building it (traces 07 and 08 are those runs), but not as one
+uninterrupted pass on a fresh home in exactly this order, and in the earlier interface, now at `/classic`.
+**Not run for this document:** the new interface's approval card (step 6), Memory -> Connections with an
+inhabitant-proposed relationship (step 8) and step 10 have not been walked through against a live, model-backed
+habitat. The behaviour behind them is covered by deterministic tests.
 
 To finish, press **Stop everything** to see the kill switch on this habitat, then Ctrl+C. Delete `./try-home` to
 start again.

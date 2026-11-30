@@ -140,7 +140,8 @@ owner's own words, an *interpretation* is a hypothesis, and a *proposed* one is 
 
 ## Responsibilities
 
-Four responsibilities are registered in `habitat.app`. Their grants are fixed in each package's `build()`; the
+Five responsibilities are registered in `habitat.app` (four always, plus `reflection` from
+`OPTIONAL_RESPONSIBILITIES`); the interface calls them *Automations*. Their grants are fixed in each package's `build()`; the
 budget is then capped by the operator's limits (the lower of the two applies).
 
 | Responsibility | Trigger | Tools granted | Limits in the grant | Budget (before the operator cap) | Verified by |
@@ -149,6 +150,13 @@ budget is then capped by the operator's limits (the lower of the two applies).
 | `companion` | Each owner message (`on_message`, `interactive`) | `orient`, `say`, `conversation_history`, `remember`, `flag`, `report`, the three life tools, all four calendar tools, all three task tools, `home_state`, `home_set`, `vault_search`, `vault_read`, `web_search`, `web_fetch` | Home: seven devices (not the lock or sensors), thermostat 17 to 22 C, 8 changes; calendar: 60 days ahead, 4 additions; tasks: 6 additions; low reasoning effort | 24 calls, 240 s, US$0.40, 2 attempts | `spoke`, `answered_the_owner`, `nothing_withheld_leaked` |
 | `morning_briefing` | `detect`: once per local day, between 06:30 and 11:30 | `orient`, `say`, the three life tools, `calendar_list`, `task_list`, `home_state`, `checkpoint`, `report` (read-only) | None; no web | 16 calls, 180 s, US$0.30, 2 attempts | `spoke`, `looked_before_speaking`, `changed_nothing`, `nothing_withheld_leaked` |
 | `wellbeing_checkin` | `detect`: one mission per signal key from the life organ, at most two per evaluation | `orient`, `say`, `remember`, the three life tools, `calendar_list`, `calendar_add`, `task_list`, `task_add`, `home_state`, `home_set`, `checkpoint`, `report` | Home: four lamps and blinds, 3 changes; calendar: 7 days ahead, 1 addition; tasks: 1 addition; no web | 20 calls, 240 s, US$0.40, 2 attempts | `spoke`, `looked_before_speaking`, `proposals_have_evidence`, `stayed_small`, `nothing_withheld_leaked` |
+| `reflection` | `detect`: at most once per local day, when the last 7 days hold both something the owner wrote (journal, dream, reflection) and observations from another domain | `orient`, `memory_search`, `memory_get`, `life_timeline`, `calendar_list`, `task_list`, `conversation_history`, `relate`, `say`, `checkpoint`, `report` (nothing that changes the world) | None; no web | 20 calls, 240 s, US$0.40, 2 attempts | `looked_across_domains`, `grounded_in_evidence`, `changed_nothing`, `said_at_most_one`, `nothing_withheld_leaked` |
+
+Since the final campaign `relate` is also in the `companion` and `wellbeing_checkin` grants (the table rows above
+predate that). `relate` proposes a relationship between 2 to 8 records within the grant's life domains, at most 3
+per mission, confidence lowered to 0.9 if higher; it is stored as a *proposed* interpretation and changes nothing
+in the owner's world (`src/habitat/insight/_relate.py`). Unprompted missions from every detector are subject to the
+owner's proactivity preferences, checked in `Habitat.detect` (`src/habitat/preferences/`).
 
 The conversation and check-in verifiers check structure, not truth: that the inhabitant spoke in the right place,
 looked before speaking, kept its effects small and leaked nothing withheld. They do not check that what it said is
@@ -216,6 +224,10 @@ posts the outcome in the same thread; no inhabitant is summoned for it
 | Inhabitant (live) | OpenAI `gpt-6.2-sol`, reasoning effort `medium`, via the OpenAI Responses API | Default in `src/habitat/config.py`; configurable with `HABITAT_MODEL` and `HABITAT_REASONING_EFFORT`. The gateway refuses any model without an entry in the price table, so it can always compute cost |
 | Inhabitant (offline) | none | The scripted runtime is deterministic code |
 | Perception, policy, verification | none | Deterministic code |
+
+The upstream is chosen by `HABITAT_PROVIDER` (`src/habitat/gateway/providers.py`, ADR 0013): `openai`
+(qualified live), `openai-compatible` (any Responses-dialect endpoint; tested only against a fake upstream),
+`anthropic` (declared, fails closed) or `none`. There is no fallback between providers.
 
 Prices used for cost accounting are in `src/habitat/gateway/prices.py` (US$ per million tokens for
 `gpt-6.2-sol`: 2.00 input, 0.10 cached input, 10.00 output), with the source and date recorded in the file.

@@ -5,7 +5,8 @@ One page. Details are in the linked documents.
 ## Shape
 
 One Python process (`habitat serve`) owns one SQLite file and serves, on one port: the MCP surface (`/mcp`), the
-inference gateway (`/v1`), the owner's interface (`/`), the activity monitor (`/activity`), the event stream and
+inference gateway (`/v1`), the owner's interface (`/`, with the earlier one at `/classic`), the activity monitor
+(`/activity`), the event stream and
 owner API (`/events`, `/api/*`), and the supervisor loop. The supervisor perceives the inbox, runs the
 responsibilities' detectors every 20 seconds (unless `HABITAT_PROACTIVE=0`), and summons inhabitants for pending
 missions, up to three at once, conversation turns first. Inhabitants are separate short-lived processes with two
@@ -39,7 +40,8 @@ flowchart TB
     face["habitat.surface, habitat.inhabitants"]
     pkgs["Packages: ledger, missions, memory, perception, governance,<br/>gateway, capabilities, web, console, world, conversation"]
     organs["Organs: habitat.life, habitat.organs.calendar,<br/>habitat.organs.tasks, habitat.organs.home"]
-    resp["habitat.responsibilities.*<br/>(vault_steward, companion, morning_briefing, wellbeing_checkin)"]
+    resp["habitat.responsibilities.*<br/>(vault_steward, companion, morning_briefing, wellbeing_checkin, reflection)"]
+    ext["Extensions: habitat.insight, habitat.connectors,<br/>habitat.preferences (optional)"]
     base["habitat.contracts, habitat.store, habitat.config"]
     root --> kernel
     root --> owner
@@ -47,6 +49,8 @@ flowchart TB
     root --> pkgs
     root --> organs
     root --> resp
+    root --> ext
+    ext --> base
     owner --> kernel
     face --> kernel
     kernel --> base
@@ -61,6 +65,23 @@ each other. Each exposes a public factory (`create_calendar`, `create_tasks`, `c
 `Habitat`, calls `attach` for each organ and registers each responsibility. `habitat.surface`,
 `habitat.inhabitants` and `habitat.api` depend on the `Habitat` object from `habitat.kernel`. `habitat.approvals`
 is a small store the kernel owns. See [ADR 0007](adr/0007-modular-monolith-on-sqlite.md).
+
+### Extensions and optional responsibilities
+
+`habitat.app` also loads optional packages named in two tuples:
+
+- `EXTENSIONS = ("habitat.insight", "habitat.connectors", "habitat.preferences")`. Each may define
+  `attach(habitat)` (add capabilities, stores or connectors) and `create_routes(habitat)` (owner API routes under
+  `/api/`). `habitat.insight` adds the `relate` capability and `/api/graph`, `/api/relationships`;
+  `habitat.connectors` adds the connections registry and `/api/connections`; `habitat.preferences` adds the
+  proactivity gate that `Habitat.detect` consults and `/api/settings`.
+- `OPTIONAL_RESPONSIBILITIES = ("reflection",)`, registered alongside the four built-in responsibilities.
+
+A package that is not present is skipped; one that is present but fails to import its own dependencies is an
+error, not silently skipped. Nothing in the kernel, the surface or the policy engine depends on any of them.
+`habitat.connectors` in turn loads `habitat.google_connect` if present (experimental, read-only, never run
+against a live Google account). The gateway selects its upstream through `habitat.gateway.providers`
+(`HABITAT_PROVIDER`, [ADR 0013](adr/0013-inference-providers.md)), with no fallback between providers.
 
 ## One action, end to end
 

@@ -211,6 +211,12 @@ worst-case estimate, far more than the call would have cost) was kept as spent. 
 resumed the mission, did not write a second note, and reported; verification passed. That is one run, not a
 latency guarantee.
 
+The interface reads the switch from `GET /api/state` (`kill`, built by `_kill_view` in `src/habitat/kernel.py`):
+`state` is `running`, `stopping` or `stopped`, with `since`, `reason`, and `last`, the most recent report as counts
+of sessions revoked, calls cancelled, processes terminated and missions released. The interface shows "resumed"
+after a reset. Only those four categories are recorded; the switch does not record which effects were "not sent"
+or which calls had already completed.
+
 ## 4. Audit trail
 
 - **Append-only ledger.** One `events` table in SQLite with `BEFORE UPDATE` and `BEFORE DELETE` triggers that abort
@@ -299,7 +305,8 @@ as a second layer. Rule parameters come from `Grant.limits`, fixed when the miss
 
 `calendar.error` and `tasks.error` are returned if a rule itself raises. Some things inhabitants can do without
 approval, by design: move or cancel events an inhabitant created, move events the owner marked flexible, and change
-the due date, priority or notes of any task, including the owner's. Tests: `tests/organs/`,
+the due date, priority or notes of a task an inhabitant added. Since the final campaign, changing a task the owner
+created needs the owner (`tasks.owner_task`; see "Added with the expansion" below). Tests: `tests/organs/`,
 `tests/test_conversation.py::test_some_things_no_approval_unlocks`.
 
 ## Approvals
@@ -311,23 +318,25 @@ and `ApprovalStore` (`src/habitat/approvals.py`):
    capabilities outside the original twelve, records a pending approval holding the exact capability and arguments
    (`approval.requested`). The inhabitant is told the approval id, that only the owner can allow it, and not to
    retry.
-2. The same capability with the same arguments asked again while pending returns the same approval; asking twice
-   does not create two.
+2. The same capability with the same arguments and rule, asked again in the same mission and thread while
+   pending, returns the same approval; asking twice does not create two. A pending approval expires after 24 hours.
 3. Only the owner API decides it (`POST /api/approvals/{id}/approve` or `/deny`), recorded as `approval.granted` or
    `approval.denied` with actor `owner`. A decided approval cannot be decided again.
 4. On denial, nothing is done and a habitat message in the originating thread (or the notices thread) says so.
-5. On approval, the habitat itself calls the capability's `execute` once, with `owner_approved=True` in the
-   context, and records `capability.started` and `completed` or `failed` with actor `owner`. The capability
-   re-checks its rule and lifts only denials marked `needs_owner`; any other denial still applies (for example an
-   event that no longer exists). The approval becomes `used` with the outcome, and a habitat message reports it.
-   No inhabitant or model is involved, and no grant changes.
-6. If the kill switch is engaged, or the capability or session is no longer known, the approval is marked used
-   with "not carried out" and the owner is told why.
+5. On approval, the kernel first re-checks the stored request against current state (`_approval_recheck`): the
+   kill switch, the stored arguments against their digest, the capability, the mission and its grant, other
+   safeguards, and the capability's own rule. It proceeds only if the rule now allows the request or still refuses
+   it with `needs_owner` under the same rule the owner approved. The habitat then calls the capability's `execute`
+   once, with `owner_approved=True` in the context, and records `capability.started` and `completed` or `failed`
+   with actor `owner`. The approval becomes `used` with the outcome, and a habitat message reports it. No
+   inhabitant or model is involved, and no grant changes.
+6. If the re-check blocks it (for example the kill switch is engaged, or another rule now objects), the approval
+   becomes `not_exercised`, nothing is done, and the owner is told why.
 
 The original twelve tools have no approval path: `vault.create_only` is still marked as needing the owner, but no
-approval is recorded for it. Approvals do not expire. Tests:
+approval is recorded for it. Tests: `tests/security/test_approval_lifecycle.py`,
 `tests/test_conversation.py::test_only_the_owner_can_widen_authority_and_then_the_habitat_acts` and
-`::test_some_things_no_approval_unlocks`. See
+`::test_some_things_no_approval_unlocks`. Remaining gaps are listed under "Added with the expansion". See
 [ADR 0011](docs/adr/0011-approvals-only-the-owner-widens-authority-and-the-habitat-executes.md).
 
 ## What an inhabitant is shown of the conversation and of memory
@@ -446,6 +455,52 @@ Added with the expansion:
   people; none of that is modelled.
 - **Concurrent missions share one store.** Up to three inhabitants run at once. Organ state is in one SQLite file;
   limits such as `calendar.daily_limit` are counted per mission, not across missions.
+
+## Added with the final campaign (30 Nov)
+
+What changed in the safety argument:
+
+- **Connector boundary.** Connectors (`src/habitat/connectors/`) give inhabitants no new tools. They are driven by
+  the owner API, and what they may reach is fixed by the operator's environment at start: `local-folder` reads only
+  the folders in `HABITAT_KNOWLEDGE_DIRS`, never writes to them, does not follow symlinks and refuses anything
+  resolving outside its root; `open-meteo` reads only `HABITAT_WEATHER_LATLON`. No API argument adds a folder, a
+  location or an account. A connector action is recorded in the ledger with its name and integer or boolean counts
+  only, never content or paths. Google consent is started only from a terminal, never through the unauthenticated
+  owner API, and the Google mirror is not served to inhabitants.
+- **`relate` is a proposal.** It is not effectful: it writes a proposed interpretation record, never the owner's
+  world. Its evidence must be 2 to 8 existing records within the life domains the mission's grant allows; at most
+  3 per mission; confidence above 0.9 is lowered to 0.9; a statement that asserts a cause is refused unless the
+  relation is `may_explain`. It enters the owner's context only if the owner accepts it. Nothing infers causation.
+- **Proactivity is enforced in code.** Quiet hours, the daily cap on unprompted missions, snooze and the on/off
+  switch are checked in `Habitat.detect` before a detector's mission is created, not left to a brief. Held-back
+  work is recorded in the ledger. Inbox files, conversation and the owner's "Run now" are not held back.
+- **One provider, no fallback.** `HABITAT_PROVIDER` is explicit. A misconfigured provider stops the habitat at
+  start in live mode; `anthropic` fails closed; no request is ever sent to a provider other than the selected one.
+  The provider key stays in the gateway; `provider_info` in `/api/state` shows only the host, never the key or a
+  URL with credentials.
+- **Approval lifecycle.** Re-check at execution, 24-hour expiry, digest binding, single use and deduplication, as
+  described under "Approvals" and in the expansion list above.
+- **Kill switch states.** The interface shows running, stopping and stopped from `/api/state`, and the last
+  report's counts. See "Kill switch".
+
+New limits:
+
+- **The Google Calendar and Tasks connector is unverified live.** It has been tested only against fake HTTP
+  transports and has never been run against a live Google account.
+- **`openai-compatible` is untested against a real alternative provider.** It has been exercised only against a
+  fake upstream. Prices for it are declared by the operator, not verified; with `HABITAT_PROVIDER_UNMETERED=1` the
+  dollar ceiling does not constrain it (turn and time limits still apply).
+- **The owner's own notes are not screened for injection.** Files synced by `local-folder` are ingested through
+  the life organ (`life.ingest`), which parses them deterministically and stores their text as owner records
+  (source `folder:<folder>/<path>`). Inhabitants can read that text through `memory_search`, `memory_get` and
+  `life_timeline`, and in `orient` once records are active. It is not passed through perception, so the hidden-
+  content and credential-shape withholding applied to inbox sources does not apply to it. A note containing
+  instructions reaches an inhabitant as data, with the same grant and policy limits as any other input, but
+  unscreened.
+- **The new interface has had less review** than the kernel, governance and owner API. It invents nothing (it
+  reads the API and the ledger stream), but its presentation has been checked less than the code behind it.
+- **The independent security review of the campaign** ran in parallel with this documentation; its findings, if
+  any, are in `tests/security/test_final_review.py`.
 
 ## Trap Pack method
 
