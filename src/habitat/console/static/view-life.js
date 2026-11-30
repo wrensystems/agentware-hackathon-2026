@@ -27,13 +27,12 @@ const WORDS = [['journal', 'Journal'], ['dream', 'Dreams'], ['reflection', 'Refl
 const RANGES = [['2w', '2 weeks', 14], ['6w', '6 weeks', 42], ['all', 'All', 0]];
 
 const CSS = `
-section.v-life{max-width:1040px;margin:0 auto;padding:var(--s6) var(--s5) var(--s8)}
 .v-life .lf-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s5);flex-wrap:wrap;margin-bottom:var(--s6)}
 .v-life .lf-head .lede{max-width:56ch;margin:var(--s2) 0 0}
 .v-life .lf-sec{border-top:1px solid var(--line);padding:var(--s5) 0 var(--s6)}
 .v-life .lf-sec>h2{margin:0 0 var(--s2)}
 .v-life .lf-note{color:var(--ink-3);font-size:13px;max-width:70ch;margin:0 0 var(--s4)}
-.v-life .lf-signals{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3)}
+.v-life .lf-signals{list-style:none;margin:0;padding:0;display:grid;gap:var(--s3) var(--s6);grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
 .v-life .lf-signals li{display:grid;grid-template-columns:auto 1fr;gap:var(--s3);align-items:baseline}
 .v-life .lf-signals p{margin:0;font-family:var(--font-display);font-size:18px;line-height:1.4;color:var(--ink)}
 .v-life .lf-signals small{color:var(--ink-3);font-size:12px;display:block;margin-top:2px;font-family:var(--font-text)}
@@ -41,7 +40,10 @@ section.v-life{max-width:1040px;margin:0 auto;padding:var(--s6) var(--s5) var(--
 .v-life .lf-link{background:none;border:0;padding:0;color:var(--accent);font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .v-life .lf-pick{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;margin:var(--s3) 0 var(--s4);color:var(--ink-2);font-size:14px}
 .v-life .lf-pick select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r1);padding:6px 10px}
-.v-life .lf-m{margin:var(--s5) 0 0}
+.v-life .lf-m{margin:var(--s5) 0 0;min-width:0}
+.v-life .lf-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--s7)}
+@media (min-width:1500px){.v-life .lf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.v-life .lf-grid .lf-read{min-height:3.1em}}
+@media (min-width:2200px){.v-life .lf-grid[data-many]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .v-life .lf-mh{display:flex;align-items:baseline;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s1)}
 .v-life .lf-mh h3{margin:0;font:600 14px var(--font-text);color:var(--ink)}
 .v-life .lf-sw{width:10px;height:10px;border-radius:2px;display:inline-block;transform:translateY(1px)}
@@ -229,12 +231,12 @@ export default {
           kids.push(el('div', { class: 'lf-m' },
             el('div', { class: 'lf-mh' }, el('span', { class: 'lf-sw', style: `background:${color}` }), el('h3', { text: 'Asleep, by the clock' })),
             el('p', { class: 'lf-read' }, 'Each bar runs from bedtime down to wake time, as clock times. Bedtime: ', ...reading(bed, bed.points.filter(p => p.d >= t0 && p.d <= t1), t1).childNodes),
-            panel({ t0, t1, points: pts, type: 'span', color, height: 170, sync, axisFmt: clock,
+            panel({ t0, t1, points: pts, type: 'span', color, height: 132, sync, axisFmt: clock,
               fmt: (v, p) => p.w ? `${clock(p.v)} to ${clock(p.w.v)}` : `Bedtime ${clock(p.v)}`,
               label: 'Bedtime and wake time as clock times per night',
               onPick: p => openRecords(`Night of ${dayLabel(p.d, true)}`, p.recs) })));
         }
-        out.push(el('section', { class: 'lf-sec' }, el('h2', { class: 'section', text: (DOMAINS.find(x => x[0] === d) || [0, d.replace(/^./, c => c.toUpperCase())])[1] }), kids));
+        out.push(el('section', { class: 'lf-sec' }, el('h2', { class: 'section', text: (DOMAINS.find(x => x[0] === d) || [0, d.replace(/^./, c => c.toUpperCase())])[1] }), el('div', { class: 'lf-grid', 'data-many': kids.length >= 3 }, kids)));
       }
       body.replaceChildren(...out);
     }
