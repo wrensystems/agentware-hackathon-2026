@@ -1,0 +1,52 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e3]:
+      - heading "Habitat" [level=1] [ref=f3e4]
+      - generic [ref=f3e5]: scripted / none | vault ~/vault
+    - generic "Spend" [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]: Spent so far
+        - generic [ref=f3e9]:
+          - text: $0.0000
+          - generic [ref=f3e10]: of $0.5000
+      - generic [ref=f3e12]: From inference.settled events in the ledger.
+    - button "KILL Disabled in replay" [disabled] [ref=f3e13]:
+      - text: KILL
+      - generic [ref=f3e14]: Disabled in replay
+  - status "Honesty banners" [ref=f3e15]:
+    - generic [ref=f3e16]: REPLAY OF A RECORDED RUN
+    - generic [ref=f3e17]: SIMULATED INHABITANT - no model
+    - generic [ref=f3e18]: FIXTURE WEB PROVIDER
+  - main [ref=f3e19]:
+    - region "Missions and inhabitants" [ref=f3e20]:
+      - generic [ref=f3e21]:
+        - heading "Missions" [level=2] [ref=f3e22]
+        - generic [ref=f3e23]: No missions yet. Drop a file in the inbox and one appears here.
+      - generic [ref=f3e25]:
+        - heading "Inhabitants" [level=2] [ref=f3e26]
+        - generic [ref=f3e27]: No inhabitants. The habitat summons one when a mission is pending.
+    - region "Timeline and audit" [ref=f3e29]:
+      - generic [ref=f3e30]:
+        - generic [ref=f3e31]: REPLAY OF A RECORDED RUN
+        - button "Pause" [ref=f3e32] [cursor=pointer]
+        - button "Next event" [ref=f3e33] [cursor=pointer]
+        - group "Speed" [ref=f3e34]:
+          - button "1x" [pressed] [ref=f3e35] [cursor=pointer]
+          - button "4x" [ref=f3e36] [cursor=pointer]
+          - button "16x" [ref=f3e37] [cursor=pointer]
+        - slider "Scrub by event" [ref=f3e38]: "1"
+        - generic [ref=f3e39]: event 1 / 77
+      - tablist [ref=f3e40]:
+        - tab "Timeline" [selected] [ref=f3e41] [cursor=pointer]
+        - tab "Audit" [ref=f3e42] [cursor=pointer]
+      - list [ref=f3e44]:
+        - listitem [ref=f3e45]: Select a mission to follow what its inhabitants did and why.
+    - region "Cost, calls in flight, kill report" [ref=f3e46]:
+      - generic [ref=f3e47]:
+        - heading "Cost" [level=2] [ref=f3e48]
+        - generic [ref=f3e49]: $0.0000
+        - generic [ref=f3e50]: 0 tokens (0 in, 0 out)
+        - table
+      - generic [ref=f3e51]:
+        - heading "In flight" [level=2] [ref=f3e52]
+        - generic [ref=f3e53]: Nothing waiting. Every call so far has settled.
