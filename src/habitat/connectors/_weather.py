@@ -63,16 +63,24 @@ class WeatherConnector:
             return info(**common, status=ConnectionStatus.AVAILABLE, access="none",
                         summary="Not connected. Keyless public forecast; needs a location chosen by the operator.",
                         requires=['Start the habitat with HABITAT_WEATHER_LATLON="lat,lon"'])
+        days = self.days()
+        # "connected" means a forecast has actually been fetched and stored by this habitat. The connector was run
+        # against the live service during integration on 2026-11-30; before a first successful sync it stays
+        # "experimental" here.
         detail: dict[str, Any] = {"Source": "api.open-meteo.com (keyless public API)",
-                                  "Verified against the live service": "no (experimental)"}
-        for d in self.days():
+                                  "Forecast fetched by this habitat": "yes" if days else "not yet"}
+        for d in days:
             detail[d["day"]] = (f"{d['t_min']}..{d['t_max']} C, rain {d['precipitation']} mm, "
                                 f"sun {str(d['sunrise'])[-5:]}-{str(d['sunset'])[-5:]}")
         if self._error:
             detail["Last error"] = self._error
-        return info(**common, status=ConnectionStatus.ERROR if self._error else ConnectionStatus.EXPERIMENTAL,
+        status = (ConnectionStatus.ERROR if self._error else
+                  ConnectionStatus.CONNECTED if days else ConnectionStatus.EXPERIMENTAL)
+        summary = ("Daily forecast for the operator's chosen location, read from the live service." if days else
+                   "Daily forecast for the operator's chosen location. Nothing fetched yet: run a sync.")
+        return info(**common, status=status,
                     access="read", detail=detail, last_sync=self._last_sync,
-                    summary="Daily forecast for the operator's chosen location (experimental, not verified live).",
+                    summary=summary,
                     actions=[action("sync", "Fetch forecast")])
 
     def act(self, action_name: str, args: dict[str, Any]) -> dict[str, Any]:

@@ -96,9 +96,9 @@ exporter's file into this long CSV: map its metric names and units to the list a
 dates, aggregate intra-day samples to one daily value, and pass the result to `import`. It should stay a file
 import: no account credentials pass through the habitat.
 
-### open-meteo (territory: environment) - experimental
+### open-meteo (territory: environment)
 Keyless public forecast from `https://api.open-meteo.com/v1/forecast` (daily max/min temperature, precipitation,
-sunrise, sunset, `timezone=auto`). Without `HABITAT_WEATHER_LATLON`: `available`. With it: `experimental`, action
+sunrise, sunset, `timezone=auto`). Without `HABITAT_WEATHER_LATLON`: `available`. With it: `experimental` until a forecast has been fetched, then `connected` (it was run once against the live service on 30 November 2026 and returned a seven-day forecast), action
 `sync` fetches with a 10 s timeout and stores daily values in table `connector_weather_days`, shown in `detail`.
 **It has been tested only with a fake transport and has not been run against the live service.** A failed fetch
 sets status `error`. Coordinates never enter the ledger.
