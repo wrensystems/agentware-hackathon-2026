@@ -248,6 +248,11 @@ class Habitat:
             for r in receipts_from_events(events)
             if r.status == "completed" and r.capability in EFFECT_TOOLS and r.session_id != session.id
         ]
+        # Outcomes inform the next attempt: if the habitat's own verification rejected an earlier report,
+        # say exactly which checks failed and why (this is the habitat speaking, not untrusted content).
+        verdicts = [e for e in events if e.kind == K.MISSION_VERIFIED and not e.data.get("passed")]
+        failed_checks = None if not verdicts else [
+            {"check": c["name"], "why": c.get("detail", "")} for c in verdicts[-1].data.get("checks", []) if not c.get("passed")]
         checkpoints = self.missions.checkpoints(mission.id)
         handover = None
         if checkpoints:
@@ -279,7 +284,8 @@ class Habitat:
                 "characters": len(obs.visible_text), "diagnostics": len(obs.diagnostics),
                 "quarantined_segments": len(obs.quarantined), "read_it_with": SOURCE_READ,
             },
-            "progress": {"already_completed_effects": done_effects, "handover": handover},
+            "progress": {"already_completed_effects": done_effects, "handover": handover,
+                         "previous_attempt_failed_verification": failed_checks},
         }
         return CapabilityResult(ok=True, content=content)
 
@@ -344,26 +350,36 @@ class Habitat:
                             served_memory_ids=served, fetched_urls=fetched, vault_root=Path(self.settings.vault_path))
         return resp.verify(ctx)
 
+    def _is_effectful(self, capability: str) -> bool:
+        cap = self.capabilities.get(capability)
+        return bool(cap and cap.effectful)
+
     def settle(self, mission_id: str) -> Mission:
         """Conclude a mission after its inhabitant has gone: verify if it reported, release if it did not."""
         mission = self.missions.get(mission_id)
         if mission.state == MissionState.REPORTED:
-            return self.missions.conclude(mission.id, self.verify(mission.id))
+            result = self.verify(mission.id)
+            # If an effectful capability already landed (e.g. the note is committed and is create-only), a
+            # further attempt cannot repair a failed check. Stop cleanly for the owner rather than retry.
+            landed = any(r.status == "completed" and self._is_effectful(r.capability)
+                         for r in receipts_from_events(self.ledger.read(mission_id=mission.id)))
+            return self.missions.conclude(mission.id, result, repairable=not landed)
         if mission.state == MissionState.CLAIMED:
             return self.missions.release(mission.id, reason="inhabitant exited without reporting")
         return mission
 
     # ------------------------------------------------------------------ views
     def state(self) -> dict[str, Any]:
+        replay = self.mode == "replay"                  # a replay shows a recording; this habitat's own config is moot
         return {
             "mode": self.mode,
             "labels": self.labels,
-            "provider": self.settings.provider,
-            "model": self.settings.model,
+            "provider": "recorded run" if replay else self.settings.provider,
+            "model": "see trace" if replay else self.settings.model,
             "spend": {"spent_usd": round(self.spend.spent(), 6), "ceiling_usd": self.spend.ceiling()},
             "prices_source": self.prices.source,
             "kill": {"engaged": self.kill.engaged()},
             "in_flight": [c.model_dump(mode="json") for c in self.calls.in_flight()],
             "vault": str(self.settings.vault_path),
-            "web": self.web.name,
+            "web": "see trace" if replay else self.web.name,
         }

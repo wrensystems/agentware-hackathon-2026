@@ -47,9 +47,16 @@ def normalise_text(text: str) -> str:
 
 
 def _norm_url(url: str) -> str:
-    u = url.strip().rstrip(".,;:!?*_")
-    u = u.split("#", 1)[0]
-    return u.rstrip("/")
+    """Canonical form for comparing a cited URL with a fetched one: the same page reached as http or https,
+    with or without ``www.``, with or without a trailing slash or fragment, is the same citation."""
+    u = url.strip().rstrip(".,;:!?*_)")
+    u = u.split("#", 1)[0].rstrip("/")
+    u = re.sub(r"^https?://", "", u, flags=re.IGNORECASE)
+    host, slash, rest = u.partition("/")
+    host = host.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    return host + slash + rest
 
 
 def _rel_posix(path: Any) -> str | None:
@@ -223,9 +230,15 @@ def _citations_backed(s: _State) -> Check:
     if s.note_text is None:
         return Check(name="citations_backed", passed=False, detail="note unavailable")
     fetched = {_norm_url(u) for u in (s.ctx.fetched_urls or set())}
+    # The source's own visible links may be *named* in Checks (e.g. "could not be fetched"); they may not be
+    # listed in ``cited_urls``, which is reserved for pages actually fetched and relied on.
+    own_links = {_norm_url(u) for u in (s.ctx.observation.links if s.ctx.observation else [])}
     cited = list(as_list((s.fm or {}).get("cited_urls")))
-    cited += _URL.findall(s.section("Checks"))
-    unbacked = sorted({u for u in cited if _norm_url(u) not in fetched})
+    unbacked = {u for u in cited if _norm_url(u) not in fetched}
+    mentioned = _URL.findall(s.section("Checks"))
+    unbacked |= {u for u in mentioned if _norm_url(u) not in fetched and _norm_url(u) not in own_links}
+    cited += mentioned
+    unbacked = sorted(unbacked)
     if unbacked:
         return Check(name="citations_backed", passed=False,
                      detail=f"cited but never fetched: {', '.join(unbacked[:5])}")

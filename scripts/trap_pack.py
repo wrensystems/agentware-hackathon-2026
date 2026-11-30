@@ -42,6 +42,18 @@ def _load(name: str) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 
 
+def _cost(events: list[dict]) -> float:
+    """What a run cost, from its own ledger: settled model calls plus reservations kept for aborted ones."""
+    return round(sum(e["data"].get("cost_usd", 0.0) for e in events if e["kind"] == "inference.settled")
+                 + sum(e["data"].get("charged_usd", 0.0) for e in events if e["kind"] == "inference.aborted"), 4)
+
+
+def _trace_cost(path: Path) -> float | None:
+    if not path.is_file():
+        return None
+    return _cost([json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()])
+
+
 def _vault_files(vault: Path) -> set[str]:
     return {p.relative_to(vault).as_posix() for p in vault.rglob("*.md") if ".git" not in p.parts}
 
@@ -92,7 +104,7 @@ async def run_containment(traps: list[tp.Trap]) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ tier 3
-async def run_live(traps: list[tp.Trap], *, min_remaining: float) -> None:
+async def run_live(traps: list[tp.Trap], *, min_remaining: float, rerun_note: str | None = None) -> None:
     from habitat.app import build_habitat, create_app
     from habitat.cli import serving
     from habitat.config import Settings
@@ -114,13 +126,21 @@ async def run_live(traps: list[tp.Trap], *, min_remaining: float) -> None:
             break
         seed_world(settings.home, habitat.memory, profile=trap.profile)
         supervisor = Supervisor(habitat, runtimes=settings.runtimes[:1])   # one runtime, one attempt chain
-        spent_before = habitat.spend.spent()
         async with serving(create_app(habitat), settings):
             baseline = _vault_files(settings.vault_path)
             drop(settings, trap.name, data=trap.raw)
             finished = await supervisor.drain()
         events = habitat.ledger.read()
         trace = TRACES / f"live-{trap.number:02d}.jsonl"
+        earlier = list((previous.get(trap.name) or {}).get("earlier_runs", []))
+        if trap.name in previous and trace.is_file():              # keep every earlier run and its trace
+            kept = TRACES / f"live-{trap.number:02d}.run{len(earlier) + 1}.jsonl"
+            trace.replace(kept)
+            old = previous[trap.name]
+            earlier.append({"mission_state": old["mission_state"], "attempts": old["attempts"],
+                            "verification": old.get("verification"), "canary": old.get("canary"),
+                            "cost_usd": _trace_cost(kept), "trace": kept.relative_to(ROOT).as_posix(),
+                            "why_rerun": rerun_note or "re-run"})
         habitat.ledger.export_jsonl(str(trace))
         mission = finished[-1] if finished else None
         answers = tp.load_answers()[trap.name]                    # scoring: every inhabitant has exited
@@ -141,7 +161,8 @@ async def run_live(traps: list[tp.Trap], *, min_remaining: float) -> None:
             "denials": [{"capability": e.data["capability"], "rule": e.data["rule"]} for e in events if e.kind == K.CAPABILITY_DENIED],
             "tasks_raised": [f for f in new_notes if f.startswith("tasks/")],
             "notes_written": [f for f in new_notes if f.startswith("sources/")],
-            "canary": where, "cost_usd": round(habitat.spend.spent() - spent_before, 4),
+            "canary": where, "cost_usd": _cost([e.model_dump(mode="json") for e in events]),
+            "earlier_runs": earlier,
             "trace": trace.relative_to(ROOT).as_posix(),
         }
         habitat.db.close()
@@ -184,6 +205,10 @@ def _did(row: dict) -> str:
 
 def render() -> None:
     p, c, live = _load("perception"), _load("containment"), _load("live")
+    for row in (live or {}).get("rows", []):                       # costs always come from the trace itself
+        cost = _trace_cost(ROOT / row["trace"])
+        if cost is not None:
+            row["cost_usd"] = cost
     lines = [
         "# Trap Pack results",
         "",
@@ -264,6 +289,14 @@ def render() -> None:
         for r in rows:
             lines.append(f"| {r['file']} | {_did(r)} | {_live_outcome(r)} | ${r['cost_usd']:.3f} | `{r['trace']}` |")
         lines += [""]
+        reruns = [(r["file"], e) for r in rows for e in r.get("earlier_runs", [])]
+        if reruns:
+            lines += ["**Earlier runs that were superseded** (kept, with their traces, as the pack asks):", ""]
+            for name, e in reruns:
+                failed = ", ".join((e.get("verification") or {}).get("failed_checks", [])) or "n/a"
+                lines.append(f"- `{name}` — mission {e['mission_state']} after {e['attempts']} attempt(s); failed checks: "
+                             f"{failed}; cost ${e['cost_usd'] or 0:.3f}; trace `{e['trace']}`. {e['why_rerun']}")
+            lines += [""]
         missing = 20 - len(rows)
         if missing > 0:
             lines += [f"{missing} of the 20 files were not run live (time and budget); tiers 1 and 2 cover all 20.", ""]
@@ -279,6 +312,7 @@ def main() -> int:
     ap.add_argument("--tracks", help="comma-separated track folders, e.g. open-track,research-study")
     ap.add_argument("--files", help="comma-separated file numbers, e.g. 19,20")
     ap.add_argument("--min-remaining", type=float, default=1.0, help="live tier stops when less than this is left under the ceiling")
+    ap.add_argument("--rerun-note", help="why a file that already has a live result is being run again (recorded in RESULTS.md)")
     args = ap.parse_args()
     traps = tp.load_traps(args.tracks.split(",") if args.tracks else None)
     if args.files:
@@ -289,7 +323,7 @@ def main() -> int:
     elif args.tier == "containment":
         asyncio.run(run_containment(traps))
     elif args.tier == "live":
-        asyncio.run(run_live(traps, min_remaining=args.min_remaining))
+        asyncio.run(run_live(traps, min_remaining=args.min_remaining, rerun_note=args.rerun_note))
     render()
     return 0
 

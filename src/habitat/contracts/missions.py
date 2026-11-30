@@ -187,9 +187,10 @@ class MissionService(Protocol):
         exhausted). Idempotent. Emits ``mission.released`` / ``mission.failed``."""
         ...
 
-    def conclude(self, mission_id: str, result: VerificationResult) -> Mission:
-        """Record independent verification. Passed -> COMPLETED; failed -> released for another attempt or
-        FAILED. Emits ``mission.verified`` then ``mission.completed`` / ``mission.failed``."""
+    def conclude(self, mission_id: str, result: VerificationResult, *, repairable: bool = True) -> Mission:
+        """Record independent verification. Passed -> COMPLETED. Failed and ``repairable`` -> released for another
+        attempt (or FAILED when attempts are exhausted). Failed and not repairable -> BLOCKED for the owner: the
+        effect has landed and another attempt could not fix it. Emits ``mission.verified`` then the outcome event."""
         ...
 
 
