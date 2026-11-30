@@ -245,6 +245,25 @@ class TasksOrgan:
         row = self._row(args["task_id"])
         if row is None:
             return deny(f"{ORGAN}.unknown_task", f"there is no task with id {args['task_id']!r}; list the tasks first.")
+        # The owner's own task is theirs to word and schedule, as an owner's fixed calendar event is: changing its
+        # notes, due date or priority needs the owner. Restating a value it already has is not a change.
+        if row["created_by"] == "owner":
+            edits = []
+            if "notes" in args and (args["notes"] or "") != (row["notes"] or ""):
+                edits.append("its notes")
+            if "due" in args:
+                new_due = parse_due(args["due"]).isoformat() if args["due"] is not None else None
+                if new_due != (row["due"] or None):
+                    edits.append("its due date")
+            if "priority" in args and args["priority"] != row["priority"]:
+                edits.append("its priority")
+            if edits:
+                return deny(
+                    f"{ORGAN}.owner_task",
+                    f"'{row['title']}' was put there by the owner; changing {' and '.join(edits)} is the owner's "
+                    f"decision. The owner can approve this request.",
+                    needs_owner=True,
+                )
         status = args.get("status")
         if status is None or status == row["status"]:
             return None
@@ -374,9 +393,10 @@ class TasksOrgan:
                  "the same request returns the same task rather than a duplicate.",
                  ADD_SCHEMA, True, self.rule_add, self._run_add),
             _Cap("task_update",
-                 "Change a task's due date, priority or notes (any task), or mark done a task an inhabitant added. "
-                 "Marking the owner's own task done, dropping any task, or reopening one the owner finished is "
-                 "refused as needing the owner: only the owner decides what they have finished or given up. "
+                 "Change the due date, priority or notes of a task an inhabitant added, or mark it done. Changing "
+                 "the owner's own task (its notes, due date, priority or status), dropping any task, or reopening "
+                 "one the owner finished is refused as needing the owner: the owner's tasks are theirs to word, "
+                 "schedule and close. "
                  + approval,
                  UPDATE_SCHEMA, True, self.rule_update, self._run_update),
         ]
