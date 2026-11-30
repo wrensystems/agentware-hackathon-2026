@@ -126,6 +126,12 @@ class HomeSet:
             new = normalise(spec, value)
         except Bad as e:
             return _deny(e.rule, e.reason)
+        # Hard limits before approvable ones: a needs_owner objection must never mask a refusal the owner cannot
+        # approve (an approval binds to the needs_owner rule, and execute accepts it when owner_approved).
+        max_changes = limits.get("max_changes", 12)
+        if isinstance(max_changes, int) and not isinstance(max_changes, bool) \
+                and self._organ.change_count(mission.id) >= max_changes:
+            return _deny("home.rate_limit", f"this mission has already made its limit of {max_changes} simulated home changes")
         if kind == "thermostat" and setting == "target_c":
             lo, hi = _thermostat_range(limits)
             if not lo <= new <= hi:
@@ -136,10 +142,6 @@ class HomeSet:
             if hour >= 22 or hour < 7:
                 return _deny("home.quiet_hours", "speaker volume above 30 is not allowed between 22:00 and 07:00 "
                                                  "without the owner's approval", needs_owner=True)
-        max_changes = limits.get("max_changes", 12)
-        if isinstance(max_changes, int) and not isinstance(max_changes, bool) \
-                and self._organ.change_count(mission.id) >= max_changes:
-            return _deny("home.rate_limit", f"this mission has already made its limit of {max_changes} simulated home changes")
         return None
 
     async def execute(self, ctx: CapabilityContext, args: dict[str, Any]) -> CapabilityResult:

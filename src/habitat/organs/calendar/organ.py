@@ -347,14 +347,23 @@ class CalendarOrgan:
             return None  # already there: nothing would change
         if (d := self._horizon_check(mission, start)) is not None:
             return d
+        conflict, _ = self._conflict_check(start, end, exclude=row["id"])
         if row["created_by"] == "owner" and not row["flexible"]:
+            if conflict is not None:
+                # Both objections, under their own rule: an approval of the owner_event objection alone must not
+                # cover an overlap the owner was never told about (approvals bind to one rule identifier).
+                return deny(
+                    f"{ORGAN}.owner_event_conflict",
+                    f"'{row['title']}' ({self._when(row)}) was put there by the owner and is not flexible, and the "
+                    f"new time also overlaps a fixed event: {conflict.reason} The owner can approve this request.",
+                    needs_owner=True,
+                )
             return deny(
                 f"{ORGAN}.owner_event",
                 f"'{row['title']}' ({self._when(row)}) was put there by the owner and is not flexible; only the "
                 f"owner can move it. The owner can approve this request.",
                 needs_owner=True,
             )
-        conflict, _ = self._conflict_check(start, end, exclude=row["id"])
         return conflict
 
     def rule_cancel(self, mission: Mission, args: dict[str, Any]) -> PolicyDecision | None:
