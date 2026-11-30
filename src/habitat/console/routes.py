@@ -12,7 +12,9 @@ from starlette.routing import Route
 
 from habitat.contracts.events import Ledger
 
-_INDEX = Path(__file__).with_name("static") / "index.html"
+_STATIC = Path(__file__).with_name("static")
+_HABITAT = _STATIC / "habitat.html"   # the owner's interface, at /
+_INDEX = _STATIC / "index.html"       # the activity monitor (ledger timeline, audit, replay), at /activity
 HEARTBEAT_SECONDS = 15.0
 
 
@@ -40,6 +42,9 @@ def create_console_routes(
     trace: Callable[[], list[dict]] | None = None,
     heartbeat_seconds: float = HEARTBEAT_SECONDS,
 ) -> list[Route]:
+    async def habitat_page(request: Request) -> Response:
+        return HTMLResponse(_HABITAT.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
+
     async def index(request: Request) -> Response:
         return HTMLResponse(_INDEX.read_text(encoding="utf-8"), headers={"Cache-Control": "no-store"})
 
@@ -115,7 +120,8 @@ def create_console_routes(
         return _json(trace())
 
     return [
-        Route("/", index, methods=["GET"]),
+        Route("/", habitat_page, methods=["GET"]),
+        Route("/activity", index, methods=["GET"]),
         Route("/events", sse, methods=["GET"]),
         Route("/api/state", api_state, methods=["GET"]),
         Route("/api/events", api_events, methods=["GET"]),
