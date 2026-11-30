@@ -18,6 +18,7 @@ from urllib.robotparser import RobotFileParser
 import httpx2
 
 from habitat.contracts.web import Page, WebError
+from habitat.governance.egress import _ip_blocked
 
 from ._util import TIMEOUT_SECONDS, bound
 
@@ -35,11 +36,9 @@ async def default_resolver(host: str) -> list[str]:
 
 
 def _blocked(addr: str) -> bool:
-    ip = ipaddress.ip_address(addr.split("%", 1)[0])
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
-    return (ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast
-            or ip.is_unspecified or ip.is_reserved)
+    # The same rule as policy and the capability (non-global, embedded IPv4 in 6to4/Teredo/mapped forms), so a
+    # redirect hop is held to the same standard as the first request.
+    return _ip_blocked(ipaddress.ip_address(addr.split("%", 1)[0]))
 
 
 class _Text(HTMLParser):

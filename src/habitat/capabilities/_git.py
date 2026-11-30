@@ -55,7 +55,8 @@ class VaultGit:
     # -- process plumbing ------------------------------------------------------------------------------
     def _argv(self, *args: str) -> list[str]:
         return [
-            "git", "-C", str(self.root),
+            # Paths are file names, never pathspec patterns: "sources/[ab].md" must not also stage sources/a.md.
+            "git", "--literal-pathspecs", "-C", str(self.root),
             "-c", "user.name=Habitat Inhabitant",
             "-c", "user.email=inhabitant@habitat.invalid",
             "-c", f"core.hooksPath={self._hooks_dir}",
