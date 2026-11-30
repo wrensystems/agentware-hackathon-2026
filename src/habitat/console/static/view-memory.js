@@ -16,7 +16,8 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-w .mm-meta{margin-top:var(--s1)}
 .v-memory .mm-btns{display:flex;gap:var(--s2);flex-wrap:wrap}
 .v-memory .mm-read{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--s6)}
-@media (max-width:820px){.v-memory .mm-read{grid-template-columns:1fr}.v-memory .mm-conn{grid-template-columns:1fr !important}}
+@media (max-width:820px){.v-memory .mm-read{grid-template-columns:1fr}.v-memory .mm-index{position:static}}
+@media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr}.v-memory .mm-detail{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:var(--s4)}}
 .v-memory .mm-index{list-style:none;margin:0;padding:0;position:sticky;top:var(--s4);align-self:start}
 .v-memory .mm-index button{display:flex;justify-content:space-between;gap:var(--s2);width:100%;background:none;border:0;border-left:2px solid transparent;padding:5px var(--s3);font:14px var(--font-text);color:var(--ink-2);cursor:pointer;text-align:left;transition:color var(--dur) var(--ease)}
 .v-memory .mm-index button:hover{color:var(--ink)}
@@ -339,7 +340,7 @@ export default {
         const svg = sv('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': 'Hypotheses and the records they cite, by day' });
         svg.appendChild(sv('text', { x: 0, y: top + 4, class: 'mm-lbl', text: 'Hypotheses' }));
         lanes.forEach(d => { svg.appendChild(sv('line', { x1: L, x2: W - Rr, y1: laneY(d), y2: laneY(d), class: 'mm-lane' })); svg.appendChild(sv('text', { x: 0, y: laneY(d) + 4, class: 'mm-lbl', text: cap(d) })); });
-        const step = Math.max(1, Math.ceil((t1 - t0) / 7));
+        const step = Math.max(1, Math.ceil((t1 - t0) / Math.max(2, Math.floor((W - L - Rr) / 70))));
         for (let d = t1 - 1; d > t0; d -= step) svg.appendChild(sv('text', { x: x(d), y: H - 6, class: 'mm-lbl', 'text-anchor': 'middle', text: dayLabel(d) }));
         const pos = new Map(), stack = new Map();
         for (const e of [...evs.values()].sort((a, b) => a.id.localeCompare(b.id))) {
