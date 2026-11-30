@@ -37,6 +37,77 @@ def request_digest(capability: str, args: dict[str, Any]) -> str:
     return digest({"capability": capability, "args": args})
 
 
+# ---------------------------------------------------------------------- presentation (for the owner)
+def _when(value: Any) -> str:
+    try:
+        dt = datetime.fromisoformat(str(value))
+    except ValueError:
+        return f"“{value}”"
+    hour = dt.hour % 12 or 12
+    return f"{dt:%a} {dt.day} {dt:%b} {hour}:{dt:%M} {'am' if dt.hour < 12 else 'pm'}"
+
+
+def _quoted(text: Any, limit: int = 120) -> str:
+    """Text an inhabitant supplied, marked as such so it is never read as the habitat's own words."""
+    s = str(text)
+    s = s if len(s) <= limit else s[:limit] + "…"
+    return f"“{s}” (the inhabitant's words)"
+
+
+def _name(item: dict[str, Any] | None, fallback_id: Any) -> str:
+    if item is None:
+        return f"item {fallback_id} (no longer found)"
+    title = item.get("title", fallback_id)
+    if str(item.get("created_by", "")).startswith("inhabitant"):
+        return f"{_quoted(title)}"
+    return f"'{title}'"
+
+
+def _find(organs: dict[str, Any], organ: str, key: str, item_id: Any) -> dict[str, Any] | None:
+    try:
+        items = organs[organ].state().get(key, [])
+    except Exception:
+        return None
+    return next((x for x in items if x.get("id") == item_id), None)
+
+
+def describe(approval: dict[str, Any], organs: dict[str, Any]) -> str:
+    """One plain sentence: what will happen if the owner allows this. Built only from the stored request and the
+    organs' current state; anything that came from an inhabitant is quoted as such."""
+    cap, args = approval["capability"], approval["args"]
+    try:
+        if cap.startswith("calendar_") and "event_id" in args:
+            ev = _find(organs, "calendar", "events", args["event_id"])
+            name = _name(ev, args["event_id"])
+            if cap == "calendar_move":
+                frm = f" from {_when(ev['start'])}" if ev else ""
+                return f"Move {name}{frm} to {_when(args.get('start'))}."
+            if cap == "calendar_cancel":
+                when = f" ({_when(ev['start'])})" if ev else ""
+                why = f"; reason given: {_quoted(args['reason'])}" if args.get("reason") else ""
+                return f"Cancel {name}{when}{why}."
+        if cap == "task_update" and "task_id" in args:
+            task = _find(organs, "tasks", "tasks", args["task_id"])
+            parts = []
+            if "status" in args:
+                parts.append({"done": "mark it done", "dropped": "drop it", "open": "reopen it"}.get(args["status"],
+                                                                                                   "change its status"))
+            if "due" in args:
+                parts.append("clear its due date" if args["due"] is None else f"set its due date to {args['due']}")
+            if "priority" in args:
+                parts.append(f"set its priority to {args['priority']}")
+            if "notes" in args:
+                parts.append(f"set its notes to {_quoted(args['notes'])}")
+            return f"On the task {_name(task, args['task_id'])}: {', '.join(parts) or 'change it'}."
+        if cap == "home_set" and "device" in args:
+            return (f"Set the simulated home device '{args['device']}': {args.get('setting')} to "
+                    f"{json.dumps(args.get('value'))}.")
+    except Exception:
+        pass
+    shown = ", ".join(f"{k} = {_quoted(v) if isinstance(v, str) else json.dumps(v)}" for k, v in args.items())
+    return f"Run {cap} with {shown or 'no arguments'}."
+
+
 class ApprovalStore:
     def __init__(self, db: Database, ledger: Ledger, *, clock: Callable[[], datetime] = utcnow,
                  ttl: timedelta = APPROVAL_TTL):
