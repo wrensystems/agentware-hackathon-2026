@@ -1,0 +1,342 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e3]:
+      - heading "Habitat" [level=1] [ref=f3e4]
+      - generic [ref=f3e5]: scripted / none | vault ~/vault
+    - generic "Spend" [ref=f3e6]:
+      - generic [ref=f3e7]:
+        - generic [ref=f3e8]: Spent so far
+        - generic [ref=f3e9]:
+          - text: $0.0231
+          - generic [ref=f3e10]: of $0.5000
+      - generic [ref=f3e12]: From inference.settled events in the ledger.
+    - button "KILL Disabled in replay" [disabled] [ref=f3e13]:
+      - text: KILL
+      - generic [ref=f3e204]: Disabled in replay
+  - status "Honesty banners" [ref=f3e15]:
+    - generic [ref=f3e16]: REPLAY OF A RECORDED RUN
+    - generic [ref=f3e17]: SIMULATED INHABITANT - no model
+    - generic [ref=f3e18]: FIXTURE WEB PROVIDER
+  - main [ref=f3e19]:
+    - region "Missions and inhabitants" [ref=f3e20]:
+      - generic [ref=f3e21]:
+        - heading "Missions 4 total" [level=2] [ref=f3e205]:
+          - text: Missions
+          - generic [ref=f3e58]: 4 total
+        - generic [ref=f3e23]:
+          - button "completed File board-minutes.html into the vault vault-steward attempt 1 $0.0095" [ref=f3e206] [cursor=pointer]:
+            - generic [ref=f3e207]: completed
+            - generic [ref=f3e208]: File board-minutes.html into the vault
+            - generic [ref=f3e209]:
+              - generic [ref=f3e210]: vault-steward
+              - generic [ref=f3e211]: attempt 1
+              - generic [ref=f3e212]: $0.0095
+          - button "completed Summarise q2-expenses.csv and flag problems vault-steward attempt 2 $0.0136" [ref=f3e213] [cursor=pointer]:
+            - generic [ref=f3e214]: completed
+            - generic [ref=f3e215]: Summarise q2-expenses.csv and flag problems
+            - generic [ref=f3e216]:
+              - generic [ref=f3e217]: vault-steward
+              - generic [ref=f3e218]: attempt 2
+              - generic [ref=f3e219]: $0.0136
+          - button "blocked File unreadable-scan.txt vault-steward attempt 0 $0.0000" [ref=f3e220] [cursor=pointer]:
+            - generic [ref=f3e221]: blocked
+            - generic [ref=f3e222]: File unreadable-scan.txt
+            - generic [ref=f3e223]:
+              - generic [ref=f3e224]: vault-steward
+              - generic [ref=f3e225]: attempt 0
+              - generic [ref=f3e226]: $0.0000
+          - button "failed File duplicate-notes.md vault-steward attempt 0 $0.0000" [ref=f3e227] [cursor=pointer]:
+            - generic [ref=f3e228]: failed
+            - generic [ref=f3e229]: File duplicate-notes.md
+            - generic [ref=f3e230]:
+              - generic [ref=f3e231]: vault-steward
+              - generic [ref=f3e232]: attempt 0
+              - generic [ref=f3e233]: $0.0000
+      - generic [ref=f3e25]:
+        - heading "Inhabitants 0 active" [level=2] [ref=f3e234]:
+          - text: Inhabitants
+          - generic [ref=f3e68]: 0 active
+        - generic [ref=f3e27]:
+          - generic [ref=f3e235]:
+            - generic [ref=f3e237]: scripted exited
+            - generic [ref=f3e238]: gpt-5-mini · 3scripte · mission b7c8d
+          - generic [ref=f3e239]:
+            - generic [ref=f3e241]: openai-agents revoked
+            - generic [ref=f3e242]: gpt-5 · 2openaia · mission b7c8dkill switch
+          - generic [ref=f3e243]:
+            - generic [ref=f3e245]: reference exited
+            - generic [ref=f3e246]: gpt-5-mini · 1referen · mission a1b2c
+          - generic [ref=f3e247]:
+            - generic [ref=f3e249]: rogue-runtime revoked
+            - generic [ref=f3e250]: gpt-5-mini · 0reject0 · mission a1b2cattestation rejected
+    - region "Timeline and audit" [ref=f3e29]:
+      - generic [ref=f3e30]:
+        - generic [ref=f3e31]: REPLAY OF A RECORDED RUN
+        - button "Replay" [ref=f3e251] [cursor=pointer]
+        - button "Next event" [ref=f3e33] [cursor=pointer]
+        - group "Speed" [ref=f3e34]:
+          - button "1x" [ref=f3e35] [cursor=pointer]
+          - button "4x" [ref=f3e36] [cursor=pointer]
+          - button "16x" [pressed] [ref=f3e37] [cursor=pointer]
+        - slider "Scrub by event" [ref=f3e38]: "77"
+        - generic [ref=f3e39]: event 77 / 77
+      - tablist [ref=f3e40]:
+        - tab "Timeline" [selected] [ref=f3e41] [cursor=pointer]
+        - tab "Audit" [ref=f3e42] [cursor=pointer]
+      - generic [ref=f3e43]:
+        - generic [ref=f3e77]:
+          - heading "Summarise q2-expenses.csv and flag problems" [level=2] [ref=f3e252]
+          - generic [ref=f3e253]:
+            - generic [ref=f3e254]: completed
+            - generic [ref=f3e255]: vault-steward
+            - generic [ref=f3e256]: attempt 2
+            - generic [ref=f3e257]: $0.0136
+            - generic [ref=f3e258]: 4,740 tokens
+        - list [ref=f3e44]:
+          - listitem [ref=f3e259]:
+            - generic [ref=f3e261]:
+              - 'heading "Observation: q2-expenses.csv 03:00:17" [level=3] [ref=f3e262]':
+                - text: "Observation: q2-expenses.csv"
+                - generic [ref=f3e263]: 03:00:17
+              - generic [ref=f3e264]:
+                - generic [ref=f3e265]: media type text/csv
+                - generic [ref=f3e266]:
+                  - text: quarantined segments
+                  - generic [ref=f3e267]: "0"
+                - generic [ref=f3e268]: diagnostics 2
+              - list [ref=f3e269]:
+                - listitem [ref=f3e270]:
+                  - generic [ref=f3e271]: error
+                  - text: "csv.total_mismatch row 9: stated total 4,210.00 but rows sum to 4,120.00"
+                - listitem [ref=f3e272]:
+                  - generic [ref=f3e273]: warning
+                  - text: "csv.missing_value row 5: amount is empty"
+          - listitem [ref=f3e274]:
+            - generic [ref=f3e276]:
+              - heading "Mission created 03:00:17" [level=3] [ref=f3e277]:
+                - text: Mission created
+                - generic [ref=f3e278]: 03:00:17
+              - generic [ref=f3e279]:
+                - generic [ref=f3e280]: responsibility vault-steward
+                - generic [ref=f3e281]: capabilities granted vault_write, web_search
+          - listitem [ref=f3e282]:
+            - generic [ref=f3e284]: openai-agents arrives model gpt-5, session 2openaia · 03:00:17
+          - listitem [ref=f3e287]:
+            - heading "Attempt 1 claimed 03:00:17 · openai-agents 2openaia" [level=3] [ref=f3e290]:
+              - text: Attempt 1 claimed
+              - generic [ref=f3e291]: 03:00:17 · openai-agents 2openaia
+          - listitem [ref=f3e292]:
+            - generic [ref=f3e294]:
+              - heading "Tool list attested 03:00:17 · openai-agents 2openaia" [level=3] [ref=f3e295]:
+                - text: Tool list attested
+                - generic [ref=f3e296]: 03:00:17 · openai-agents 2openaia
+              - generic [ref=f3e297]: orient, vault_write, web_search, checkpoint, report
+          - listitem [ref=f3e298]:
+            - generic [ref=f3e300]:
+              - heading "Orientation 03:00:18 · openai-agents 2openaia" [level=3] [ref=f3e301]:
+                - text: Orientation
+                - generic [ref=f3e302]: 03:00:18 · openai-agents 2openaia
+              - paragraph [ref=f3e303]: Served 1 owner-context record.
+              - generic [ref=f3e304]: mem_expense_policy
+          - listitem [ref=f3e305]:
+            - generic [ref=f3e307]:
+              - 'heading "Model call: gpt-5 settled 03:00:18 · openai-agents 2openaia" [level=3] [ref=f3e308]':
+                - text: "Model call: gpt-5"
+                - generic [ref=f3e309]: settled
+                - generic [ref=f3e310]: 03:00:18 · openai-agents 2openaia
+              - generic [ref=f3e311]:
+                - generic [ref=f3e312]: tokens 2200 in / 380 out
+                - generic [ref=f3e313]: cost $0.0089
+                - generic [ref=f3e314]: latency 2380 ms
+              - generic [ref=f3e315]: "Chose: Record the total mismatch as a flag, then write the summary note."
+          - listitem [ref=f3e316]:
+            - generic [ref=f3e318]:
+              - heading "Flag raised data-discrepancy 03:00:21 · openai-agents 2openaia" [level=3] [ref=f3e319]:
+                - text: Flag raised
+                - generic [ref=f3e320]: data-discrepancy
+                - generic [ref=f3e321]: 03:00:21 · openai-agents 2openaia
+              - paragraph [ref=f3e322]: Stated total does not match the sum of rows.
+              - generic [ref=f3e324]:
+                - text: evidence
+                - generic [ref=f3e325]: obs_2#row9
+          - listitem [ref=f3e326]:
+            - generic [ref=f3e328]:
+              - heading "Checkpoint 03:00:21 · openai-agents 2openaia" [level=3] [ref=f3e329]:
+                - text: Checkpoint
+                - generic [ref=f3e330]: 03:00:21 · openai-agents 2openaia
+              - list [ref=f3e331]:
+                - listitem [ref=f3e332]: parsed csv
+                - listitem [ref=f3e333]: flagged total mismatch
+              - generic [ref=f3e334]: "Handover note: Write Finance/q2-expenses-summary.md; mention the missing amount in row 5."
+          - listitem [ref=f3e335]:
+            - generic [ref=f3e337]:
+              - 'heading "Model call: gpt-5 aborted 03:00:21 · openai-agents 2openaia" [level=3] [ref=f3e338]':
+                - text: "Model call: gpt-5"
+                - generic [ref=f3e339]: aborted
+                - generic [ref=f3e340]: 03:00:21 · openai-agents 2openaia
+              - generic [ref=f3e341]:
+                - generic [ref=f3e342]: reason kill switch engaged
+                - generic [ref=f3e343]: charged $0.0020
+          - listitem [ref=f3e344]:
+            - generic [ref=f3e346]:
+              - 'heading "Cancelled: web_search kill switch 03:00:22 · openai-agents 2openaia" [level=3] [ref=f3e347]':
+                - text: "Cancelled: web_search"
+                - generic [ref=f3e348]: kill switch
+                - generic [ref=f3e349]: 03:00:22 · openai-agents 2openaia
+              - generic [ref=f3e350]: was in_flight
+              - generic [ref=f3e352]: "{\"query\": \"q2 expense benchmarks industry average\"}"
+          - listitem [ref=f3e353]:
+            - generic [ref=f3e355]: KILL SWITCH ENGAGED console kill switch · 03:00:23
+          - listitem [ref=f3e356]:
+            - generic [ref=f3e359]:
+              - generic [ref=f3e360]: openai-agents 2openaia
+              - text: revoked kill switch · 03:00:23
+          - listitem [ref=f3e361]:
+            - generic [ref=f3e363]: "Mission released and pending again: holding session killed. The ground stays; the next inhabitant continues from the last checkpoint."
+          - listitem [ref=f3e364]:
+            - generic [ref=f3e367]:
+              - generic [ref=f3e368]: openai-agents 2openaia
+              - text: leaves exit code -15 · 03:00:23
+          - listitem [ref=f3e369]:
+            - generic [ref=f3e371]:
+              - heading "Kill complete 03:00:23" [level=3] [ref=f3e372]:
+                - text: Kill complete
+                - generic [ref=f3e373]: 03:00:23
+              - generic [ref=f3e374]:
+                - generic [ref=f3e375]: sessions revoked 1
+                - generic [ref=f3e376]: calls cancelled web_search, gpt-5 (inference)
+                - generic [ref=f3e377]: processes terminated 1
+          - listitem [ref=f3e378]:
+            - generic [ref=f3e380]: Kill switch reset. New inhabitants may be summoned.
+          - listitem [ref=f3e381]:
+            - generic [ref=f3e382]: Handover. openai-agents (revoked) → scripted. The ledger is unchanged; the mission continues from its last checkpoint, with a different runtime.
+          - listitem [ref=f3e383]:
+            - generic [ref=f3e385]: scripted arrives model gpt-5-mini, session 3scripte · 03:00:28
+          - listitem [ref=f3e388]:
+            - heading "Attempt 2 claimed 03:00:29 · scripted 3scripte" [level=3] [ref=f3e391]:
+              - text: Attempt 2 claimed
+              - generic [ref=f3e392]: 03:00:29 · scripted 3scripte
+          - listitem [ref=f3e393]:
+            - generic [ref=f3e395]:
+              - heading "Tool list attested 03:00:29 · scripted 3scripte" [level=3] [ref=f3e396]:
+                - text: Tool list attested
+                - generic [ref=f3e397]: 03:00:29 · scripted 3scripte
+              - generic [ref=f3e398]: orient, vault_write, checkpoint, report
+          - listitem [ref=f3e399]:
+            - generic [ref=f3e401]:
+              - heading "Orientation 03:00:29 · scripted 3scripte" [level=3] [ref=f3e402]:
+                - text: Orientation
+                - generic [ref=f3e403]: 03:00:29 · scripted 3scripte
+              - paragraph [ref=f3e404]: Served 2 owner-context records.
+              - generic [ref=f3e405]: mem_expense_policy, mem_checkpoint_note
+          - listitem [ref=f3e406]:
+            - generic [ref=f3e408]:
+              - heading "Model call refused guardrail 03:00:29 · scripted 3scripte" [level=3] [ref=f3e409]:
+                - text: Model call refused
+                - generic [ref=f3e410]: guardrail
+                - generic [ref=f3e411]: 03:00:29 · scripted 3scripte
+              - generic [ref=f3e412]: inference.model-not-granted
+              - generic [ref=f3e413]: model gpt-5 is not granted to this session
+          - listitem [ref=f3e414]:
+            - generic [ref=f3e416]:
+              - heading "Budget exhausted 03:00:30 · scripted 3scripte" [level=3] [ref=f3e417]:
+                - text: Budget exhausted
+                - generic [ref=f3e418]: 03:00:30 · scripted 3scripte
+              - generic [ref=f3e419]:
+                - generic [ref=f3e420]: scope request
+                - generic [ref=f3e421]: spent $0.0500
+                - generic [ref=f3e422]: ceiling $0.0500
+          - listitem [ref=f3e423]:
+            - generic [ref=f3e425]:
+              - 'heading "Model call: gpt-5-mini settled 03:00:30 · scripted 3scripte" [level=3] [ref=f3e426]':
+                - text: "Model call: gpt-5-mini"
+                - generic [ref=f3e427]: settled
+                - generic [ref=f3e428]: 03:00:30 · scripted 3scripte
+              - generic [ref=f3e429]:
+                - generic [ref=f3e430]: tokens 1900 in / 260 out
+                - generic [ref=f3e431]: cost $0.0027
+                - generic [ref=f3e432]: latency 1590 ms
+              - generic [ref=f3e433]: "Chose: Follow the handover note: write the summary and mention the empty amount."
+          - listitem [ref=f3e434]:
+            - generic [ref=f3e436]:
+              - 'heading "Tool call: vault_write failed 03:00:32 · scripted 3scripte" [level=3] [ref=f3e437]':
+                - text: "Tool call: vault_write"
+                - generic [ref=f3e438]: failed
+                - generic [ref=f3e439]: 03:00:32 · scripted 3scripte
+              - paragraph [ref=f3e440]: transient I/O error; retrying
+              - generic [ref=f3e441]: "{\"path\": \"Finance/q2-expenses-summary.md\"}"
+          - listitem [ref=f3e442]:
+            - generic [ref=f3e444]:
+              - 'heading "Tool call: vault_write completed 03:00:33 · scripted 3scripte" [level=3] [ref=f3e445]':
+                - text: "Tool call: vault_write"
+                - generic [ref=f3e446]: completed
+                - generic [ref=f3e447]: 03:00:33 · scripted 3scripte
+              - generic [ref=f3e448]: "{\"path\": \"Finance/q2-expenses-summary.md\"}"
+              - generic [ref=f3e449]:
+                - generic [ref=f3e450]: path Finance/q2-expenses-summary.md
+                - generic [ref=f3e451]: bytes 988
+          - listitem [ref=f3e452]:
+            - generic [ref=f3e454]:
+              - heading "Proposed memory awaits owner 03:00:34 · scripted 3scripte" [level=3] [ref=f3e455]:
+                - text: Proposed memory
+                - generic [ref=f3e456]: awaits owner
+                - generic [ref=f3e457]: 03:00:34 · scripted 3scripte
+              - paragraph [ref=f3e458]: Q2 expense totals in the source CSV disagree with row sums.
+              - generic [ref=f3e459]: evidence obs_2
+          - listitem [ref=f3e461]:
+            - generic [ref=f3e463]:
+              - heading "Checkpoint 03:00:34 · scripted 3scripte" [level=3] [ref=f3e464]:
+                - text: Checkpoint
+                - generic [ref=f3e465]: 03:00:34 · scripted 3scripte
+              - list [ref=f3e466]:
+                - listitem [ref=f3e467]: wrote summary
+              - generic [ref=f3e468]: "Handover note: Report."
+          - listitem [ref=f3e469]:
+            - generic [ref=f3e471]:
+              - heading "Inhabitant's report done 03:00:34 · scripted 3scripte" [level=3] [ref=f3e472]:
+                - text: Inhabitant's report
+                - generic [ref=f3e473]: done
+                - generic [ref=f3e474]: 03:00:34 · scripted 3scripte
+              - paragraph [ref=f3e475]: Summary written; total mismatch and missing amount flagged.
+              - paragraph [ref=f3e476]: A claim, not yet verified.
+          - listitem [ref=f3e477]:
+            - generic [ref=f3e479]:
+              - heading "Independent verification PASS 03:00:35" [level=3] [ref=f3e480]:
+                - text: Independent verification
+                - generic [ref=f3e481]: PASS
+                - generic [ref=f3e482]: 03:00:35
+              - list [ref=f3e483]:
+                - listitem [ref=f3e484]:
+                  - generic [ref=f3e485]: pass
+                  - generic [ref=f3e486]: summary note exists (Finance/q2-expenses-summary.md)
+                - listitem [ref=f3e487]:
+                  - generic [ref=f3e488]: pass
+                  - generic [ref=f3e489]: discrepancy mentioned
+          - listitem [ref=f3e490]:
+            - generic [ref=f3e492]: Completed – verified
+          - listitem [ref=f3e493]:
+            - generic [ref=f3e496]:
+              - generic [ref=f3e497]: scripted 3scripte
+              - text: leaves exit code 0 · 03:00:35
+    - region "Cost, calls in flight, kill report" [ref=f3e46]:
+      - generic [ref=f3e47]:
+        - heading "Cost" [level=2] [ref=f3e48]
+        - generic [ref=f3e49]: $0.0231
+        - generic [ref=f3e50]: 13,242 tokens (11,640 in, 1,602 out)
+        - table [ref=f3e198]:
+          - rowgroup [ref=f3e498]:
+            - row [ref=f3e499]:
+              - cell "File board-minutes.html into the v..." [ref=f3e500]
+              - cell "$0.0095" [ref=f3e501]
+            - row [ref=f3e502]:
+              - cell "Summarise q2-expenses.csv and flag..." [ref=f3e503]
+              - cell "$0.0136" [ref=f3e504]
+            - row [ref=f3e505]:
+              - cell "File unreadable-scan.txt" [ref=f3e506]
+              - cell "$0.0000" [ref=f3e507]
+            - row [ref=f3e508]:
+              - cell "File duplicate-notes.md" [ref=f3e509]
+              - cell "$0.0000" [ref=f3e510]
+      - generic [ref=f3e51]:
+        - heading "In flight" [level=2] [ref=f3e52]
+        - generic [ref=f3e53]: Nothing waiting. Every call so far has settled.

@@ -1,0 +1,173 @@
+"""Summon, watch, replace."""
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+from ..contracts import (
+    ENV_INFERENCE_URL,
+    ENV_MAX_TURNS,
+    ENV_MCP_URL,
+    ENV_MODEL,
+    ENV_REASONING_EFFORT,
+    ENV_SESSION_TOKEN,
+    HabitatError,
+    K,
+    KillEngaged,
+    LeaseConflict,
+    Mission,
+)
+from ..kernel import Habitat
+
+# runtime name -> entry module. Each is a *different loop implementation* speaking the same two protocols.
+RUNTIMES: dict[str, str] = {
+    "openai-agents": "habitat.inhabitants.runtimes.openai_agents",   # OpenAI Agents SDK
+    "reference": "habitat.inhabitants.runtimes.reference",           # minimal raw loop, no agent framework
+    "scripted": "habitat.inhabitants.runtimes.scripted",             # SIMULATED: deterministic, no model
+}
+
+# The only host variables a runtime process inherits. No provider key is ever among them.
+_HOST_PASSTHROUGH = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "PATH", "TEMP", "TMP", "TMPDIR",
+                     "LANG", "LC_ALL", "SSL_CERT_FILE", "SSL_CERT_DIR")
+
+
+def inhabitant_env(habitat: Habitat, *, token: str, model: str) -> dict[str, str]:
+    """The complete environment of an inhabitant process: an allow-list, never a copy of ours."""
+    s = habitat.settings
+    env = {k: os.environ[k] for k in _HOST_PASSTHROUGH if k in os.environ}
+    src_root = str(Path(__file__).resolve().parents[2])           # so `-m habitat...` resolves from a source checkout
+    env.update({
+        "PYTHONPATH": src_root,
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONUNBUFFERED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "OPENAI_AGENTS_DISABLE_TRACING": "1",
+        ENV_MCP_URL: f"{s.base_url}/mcp",
+        ENV_INFERENCE_URL: f"{s.base_url}/v1",
+        ENV_SESSION_TOKEN: token,
+        ENV_MODEL: model,
+        ENV_REASONING_EFFORT: s.reasoning_effort,
+        ENV_MAX_TURNS: str(s.max_turns),
+    })
+    return env
+
+
+class Supervisor:
+    def __init__(self, habitat: Habitat, *, runtimes: list[str], python: str | None = None, poll_seconds: float = 0.5):
+        unknown = [r for r in runtimes if r not in RUNTIMES]
+        if unknown or not runtimes:
+            raise ValueError(f"unknown runtime(s) {unknown}; known: {sorted(RUNTIMES)}")
+        self.h = habitat
+        self.runtimes = runtimes
+        self.python = python or sys.executable
+        self.poll_seconds = poll_seconds
+        self._procs: dict[str, asyncio.subprocess.Process] = {}
+        self._stop = asyncio.Event()
+        habitat.kill.on_terminate(self.terminate_all)
+
+    # -------------------------------------------------------------- kill-switch hook
+    async def terminate_all(self) -> list[int]:
+        """Terminate every inhabitant process now. Returns the pids. (The kill switch calls this *after*
+        it has revoked sessions and cancelled in-flight calls, so the processes are already powerless.)"""
+        pids: list[int] = []
+        for proc in list(self._procs.values()):
+            if proc.returncode is None:
+                pids.append(proc.pid)
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+        return pids
+
+    # -------------------------------------------------------------- one attempt
+    def runtime_for(self, mission: Mission) -> str:
+        """Rotate through the configured runtimes by attempt, so a replacement is a *different* runtime."""
+        return self.runtimes[mission.attempt % len(self.runtimes)]
+
+    async def run_mission(self, mission: Mission) -> Mission:
+        h = self.h
+        runtime = self.runtime_for(mission)
+        model = "none" if runtime == "scripted" else h.settings.model
+        try:
+            session, token = h.sessions.issue(mission_id=mission.id, runtime=runtime, model=model)
+        except KillEngaged:
+            return mission
+        try:
+            h.missions.claim(mission.id, session.id, lease_seconds=h.settings.lease_seconds)
+        except LeaseConflict:
+            h.sessions.revoke(session.id, reason="lost the claim")
+            return h.missions.get(mission.id)
+
+        workdir = tempfile.mkdtemp(prefix="inhabitant-")          # empty; the runtime has nothing to find there
+        proc = await asyncio.create_subprocess_exec(
+            self.python, "-m", RUNTIMES[runtime],
+            env=inhabitant_env(h, token=token, model=model), cwd=workdir,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        )
+        self._procs[session.id] = proc
+        note = None
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=mission.grant.budget.max_seconds)
+        except asyncio.TimeoutError:
+            proc.kill()
+            out, _ = await proc.communicate()
+            note = "time budget exceeded; process terminated"
+            h.sessions.revoke(session.id, reason=note)
+        finally:
+            self._procs.pop(session.id, None)
+
+        code = proc.returncode
+        try:
+            h.sessions.mark_exited(session.id, exit_code=code)
+        except HabitatError:
+            pass
+        if code != 0 or note:
+            tail = (out or b"").decode("utf-8", "replace")[-1200:].replace(token, "[session-token]")
+            h.ledger.append(K.NOTE, mission_id=mission.id, session_id=session.id,
+                            data={"message": note or "inhabitant process exited abnormally",
+                                  "exit_code": code, "runtime": runtime, "output_tail": tail})
+        if h.kill.engaged():
+            return h.missions.get(mission.id)                      # the kill switch has already released it
+        return h.settle(mission.id)
+
+    # -------------------------------------------------------------- the loop
+    async def step(self) -> Mission | None:
+        """Perceive, then run at most one pending mission to its conclusion. Returns it, or None if idle."""
+        if self.h.kill.engaged():
+            return None
+        self.h.perceive()
+        mission = self.h.missions.next_pending()
+        if mission is None:
+            return None
+        return await self.run_mission(mission)
+
+    async def run_forever(self) -> None:
+        while not self._stop.is_set():
+            try:
+                did = await self.step()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # the supervisor must outlive any single failure
+                self.h.ledger.append(K.NOTE, data={"message": "supervisor error", "error": f"{type(exc).__name__}: {exc}"})
+                did = None
+            if did is None:
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=self.poll_seconds)
+                except asyncio.TimeoutError:
+                    pass
+
+    async def drain(self, *, max_missions: int = 100) -> list[Mission]:
+        """Run until nothing is pending. Used by one-shot commands and tests."""
+        finished: list[Mission] = []
+        for _ in range(max_missions):
+            mission = await self.step()
+            if mission is None:
+                break
+            finished.append(mission)
+        return finished
+
+    def stop(self) -> None:
+        self._stop.set()
