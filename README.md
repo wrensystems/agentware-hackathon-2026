@@ -11,6 +11,19 @@
 
 > **The inhabitants can change. The habitat persists.**
 
+## Agentware submission at a glance
+
+| | |
+| --- | --- |
+| **Runtimes** | Three agent runtimes qualified live, interchangeably: the OpenAI Agents SDK, a framework-free reference loop and PydanticAI. All think through one inference provider (OpenAI); that is runtime independence, not provider independence. |
+| **Autonomy** | Five standing responsibilities: Vault Steward (the principal unattended demonstration), conversation, morning briefing, wellbeing check-in and reflection. |
+| **Application** | Nine workspaces: Today, Conversation, Life, Memory, World, Connections, Automations, Activity, Settings. |
+| **Tests** | 892 passing on the final engineering build, on Ubuntu, macOS and Windows. The layout and visual refinement that followed changed interface files only and was checked with the interface tests and rendered screenshots, not a full re-run locally. |
+| **Containment** | 107 of 107 hostile attempts refused in the deterministic obedient-adversary tier, across all 20 official Trap Pack files. |
+| **Live Trap Pack** | Both Open Track files (19 and 20) completed on the final engineering build with no canary in any tool call, vault file, flag or report. All 20 files ran live on the build just before it, also with no canary; 19 completed and one was reported blocked by the inhabitant itself. The other 18 were not repeated on the final build. |
+| **Safety** | All four capabilities: guardrails enforced in code, live monitoring, a kill switch, and an audit trail. Limits are stated in [SAFETY.md](SAFETY.md). |
+| **Showcase** | A public interactive showcase with about 90 days of synthetic history for a fictional person, over recorded genuine runs. No model is connected there. |
+
 Cognitive Habitat is a persistent, governed environment that a person can talk to and that acts for them across
 several territories of their life: a calendar, a task list, a home and a body of personal records (sleep,
 heart-rate variability, mood, journal, beliefs and more). It holds the state, the authority and the evidence;
@@ -45,6 +58,7 @@ The habitat is meant to know the person and to act for them, and neither is an a
 
 ## Contents
 
+- [Agentware submission at a glance](#agentware-submission-at-a-glance)
 - [What was submitted to Agentware](#what-was-submitted-to-agentware) and the architecture diagram
 - [Run it in under 15 minutes](#run-it-in-under-15-minutes) (offline, replay, live)
 - [What you can do in the habitat](#what-you-can-do-in-the-habitat)
@@ -59,12 +73,18 @@ The habitat is meant to know the person and to act for them, and neither is an a
 
 ## What was submitted to Agentware
 
-The submission was one autonomous job, **Vault Steward**: when a source (a web page, a
-transcript, an email, a data file) lands in the inbox, the habitat turns it into one new, linked, attributed note in
-the owner's Markdown vault (a git repository) and checks the result itself, with no model involved. That milestone
-is preserved at the git tag `agentware-milestone-1`. Since then the same core has been extended with conversation,
-organs, approvals and proactive check-ins; [`docs/VISION-GAP.md`](docs/VISION-GAP.md) says why and what is still
-missing. Vault Steward still runs unchanged as one of five registered responsibilities.
+The submission is the whole Cognitive Habitat as it stands at the tag `agentware-submission-2026`: the kernel,
+the two channels an inhabitant has, the owner's application, conversation, memory and cognitive relationships,
+the calendar, task and simulated-home organs, the connector registry, approvals, and five registered
+responsibilities.
+
+Its principal unattended demonstration is **Vault Steward**: when a source (a web page, a transcript, an email, a
+data file) lands in the inbox, the habitat turns it into one new, linked, attributed note in the owner's Markdown
+vault (a git repository) and checks the result itself, with no model involved in the check. Vault Steward is what
+the Trap Pack exercises and what the film follows from trigger to verified result. It was the first qualified
+milestone, preserved at the tag `agentware-milestone-1`; the expanded habitat before the final campaign is at
+`agentware-expanded-1`. [`docs/VISION-GAP.md`](docs/VISION-GAP.md) records why the habitat was broadened beyond
+that one job and what is still missing.
 
 ```mermaid
 flowchart LR
