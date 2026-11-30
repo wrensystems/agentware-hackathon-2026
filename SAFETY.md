@@ -426,8 +426,22 @@ Added with the expansion:
 - **Proposed records are visible on request.** They are not served as owner context, but an inhabitant can read
   them with `include_proposed` or by id. A wrong proposal can therefore influence a later turn's reasoning if the
   inhabitant asks for it.
-- **Approvals do not expire.** A pending approval can be approved long after it was asked for, and is then carried
-  out against the state at that time, subject to the capability's other rules.
+- **An approval covers one rule's objection to one stored request, once, for 24 hours.** When the owner approves,
+  the habitat checks that the stored capability and arguments still match their recorded digest, then re-checks
+  the request against current state: the kill switch, the mission's grant, protected content in the arguments,
+  and the capability's own rule. It carries the request out only if that rule now allows it or still refuses it
+  with `needs_owner` under the same rule the owner approved; anything else is recorded as `not_exercised` and the
+  owner is told why in the conversation. Deciding is an atomic state change, so a double approval executes once.
+  Pending requests expire after 24 hours (`APPROVAL_TTL`, checked when approvals are read or decided) and dedupe
+  per mission and conversation, not globally. `tests/security/test_approval_lifecycle.py` covers these. What
+  still does not hold: the re-check sees a change only if a rule notices it (an owner moving an event they then
+  approve cancelling is still cancelled); the session's and lease's state are not re-checked, because the
+  inhabitant that asked has usually exited; and an organ's own in-execute check still treats `owner_approved` as
+  accepting any `needs_owner` refusal, because the context carries a flag and not the approved rule. The kernel's
+  re-check runs immediately before execution with nothing awaited in between, which is what binds it in practice.
+- **The owner's own tasks need the owner.** An inhabitant changing the notes, due date, priority or status of a
+  task the owner created is refused with `needs_owner` (`tasks.owner_task`), as moving an owner's fixed calendar
+  event is. Tasks an inhabitant added stay editable by inhabitants.
 - **The simulated home proves governance, not hardware safety.** Real devices lag, fail and are changed by other
   people; none of that is modelled.
 - **Concurrent missions share one store.** Up to three inhabitants run at once. Organ state is in one SQLite file;
