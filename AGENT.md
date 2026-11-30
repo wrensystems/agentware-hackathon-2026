@@ -5,6 +5,11 @@
 **Pitch:** a persistent, governed habitat that replaceable agent runtimes inhabit: kill one mid-mission and a
 different runtime finishes the job from the habitat's own state.
 
+The job submitted to Agentware is Vault Steward, described first below; the milestone state is the git tag
+`agentware-milestone-1`. Since then the habitat has gained three more responsibilities, four organs and a
+conversation with the owner. Those are described from "The tool registry and the dynamic surface" onwards. Vault
+Steward's grant, tools and verification did not change.
+
 ## The job
 
 Vault Steward: turn each inbound source into one verified, linked, attributed note under `sources/` in the owner's
@@ -19,9 +24,9 @@ mission.
 
 ## Architecture
 
-One Python process (`habitat serve`) owns one SQLite file and serves four things on one port: the MCP surface
-(`/mcp`), the inference gateway (`/v1/responses`, `/v1/models`), the console (`/`, `/events`, `/api/*`) and the
-supervisor loop. An inhabitant is a separate, short-lived OS process with exactly two channels into the habitat,
+One Python process (`habitat serve`) owns one SQLite file and serves these on one port: the MCP surface
+(`/mcp`), the inference gateway (`/v1/responses`, `/v1/models`), the owner's interface (`/`), the activity monitor
+(`/activity`), the event stream and owner API (`/events`, `/api/*`) and the supervisor loop. An inhabitant is a separate, short-lived OS process with exactly two channels into the habitat,
 both authenticated with the same per-session bearer token: MCP for action and the gateway for thought.
 
 One mission, as the offline end-to-end test runs it (`tests/test_end_to_end.py`):
@@ -61,8 +66,9 @@ sequenceDiagram
 
 ## The twelve tools
 
-The MCP surface (`src/habitat/surface/__init__.py`) exposes exactly these tools and passes every call to
-`Habitat.invoke` (`src/habitat/kernel.py`). "Effectful" means it changes something outside the habitat's own
+A Vault Steward mission is shown exactly these tools (its grant is `ALL_TOOLS`), and the MCP surface
+(`src/habitat/surface/__init__.py`) passes every call to `Habitat.invoke` (`src/habitat/kernel.py`). Other
+responsibilities are shown other tools; see "The tool registry and the dynamic surface". "Effectful" means it changes something outside the habitat's own
 database. Policy rules are in `src/habitat/governance/policy.py`; every tool is also subject to the common checks
 (kill switch, session state, session-mission match, lease, grant), see [SAFETY.md](SAFETY.md).
 
@@ -81,8 +87,9 @@ database. Policy rules are in `src/habitat/governance/policy.py`; every tool is 
 | `checkpoint` | Saves what is done and the next intent (the handover note) | No (habitat DB) | Protected text in arguments |
 | `report` | Ends the mission with `done`, `blocked` or `failed` | No (habitat DB) | Protected text in arguments |
 
-There is no tool that sends messages, pays, deletes, edits existing files, runs code or deploys
-(`tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`).
+None of these sends messages, pays, deletes, edits existing files, runs code or deploys
+(`tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`, which lists a
+Vault Steward session's tools).
 
 ## The Vault Steward grant
 
@@ -94,7 +101,113 @@ Fixed in `src/habitat/responsibilities/vault_steward/__init__.py` and stored on 
 | `vault_write_prefixes` | `sources/`, `tasks/` |
 | `allow_overwrite` | `false` (create-only) |
 | `web_search`, `web_fetch` | `true` |
-| `budget` | replaced by the operator's limits in `habitat.app`: 40 model calls per session, 600 seconds per session, US$0.75 per mission across all its sessions, 3 attempts |
+| `budget` | the lower of its own and the operator's limits (`habitat.app`): 40 model calls per session, 600 seconds per session, US$0.75 per mission across all its sessions, 3 attempts, with the defaults |
+
+## The tool registry and the dynamic surface
+
+The tool list is no longer fixed. The kernel keeps a registry (`Habitat.tool_specs` in `src/habitat/kernel.py`):
+
+- **Kernel service tools**, implemented by the kernel itself: `orient`, `source_read`, `flag`, `remember`,
+  `checkpoint`, `report`, plus two added for conversation: `say` (speak to the owner: the reply in a conversation
+  turn, otherwise a message in the owner's notices thread) and `conversation_history` (older turns of the current
+  thread).
+- **The original effect capabilities**: `vault_search`, `vault_read`, `vault_write_note`, `web_search`,
+  `web_fetch`, `task_raise`.
+- **Organ capabilities**, added by `Habitat.attach(organ)` at start-up. Each carries its own policy rule, which
+  `HabitatPolicy.register` records ([ADR 0008](docs/adr/0008-organs-attach-without-touching-the-core.md)).
+
+When a runtime asks the MCP surface for its tools, the surface authenticates the session token and lists exactly
+the tools named in that mission's grant (`Habitat.tools_for`); an unknown or revoked token is shown nothing. A
+call to a tool outside the grant is refused by policy (`grant.capability`), and the gateway's attestation revokes
+a session whose runtime declares one to its model. `orient` also returns the granted tools grouped by domain, with
+simulated ones marked. Test: `tests/test_conversation.py::test_each_inhabitant_is_shown_only_the_tools_its_mission_grants`.
+
+## Organs and their tools
+
+An organ is a territory of the owner's world (`src/habitat/contracts/world.py`): inspectable state, capabilities
+with their own rules, owner actions, and a `simulated` flag. Four are attached in `habitat.app`.
+
+| Organ | Package | What is real | Tools (effectful in bold) | Owner actions |
+| --- | --- | --- | --- | --- |
+| `life` | `src/habitat/life/` | Real records store; the seeded content is synthetic (about 500 records in 14 domains for the fictional Odile Pemberthy). Ingestion of CSV, Markdown and JSON is deterministic. Signals are computed deterministically. | `memory_search`, `memory_get`, `life_timeline` (all read-only) | state a record, accept, reject, retract, ingest a file |
+| `calendar` | `src/habitat/organs/calendar/` | A habitat-native store in SQLite. Not a simulation of, and not connected to, any external calendar. | `calendar_list`, **`calendar_add`**, **`calendar_move`**, **`calendar_cancel`** (cancelling marks an event cancelled; nothing is deleted) | add, move, cancel, set flexible |
+| `tasks` | `src/habitat/organs/tasks/` | A habitat-native store in SQLite, not connected to any external service. Separate from Vault Steward's `task_raise`, which writes a Markdown file into the vault. | `task_list`, **`task_add`**, **`task_update`** | add, update, complete |
+| `home` | `src/habitat/organs/home/` | **A labelled stateful simulation** of a flat: lamps, blinds, a speaker, a thermostat, a front-door lock and sensors. No devices are connected. | `home_state`, **`home_set`** | set any setting, including the lock |
+
+The memory kinds served by the life tools are labelled: an *observation* is evidence, a *self_report* is the
+owner's own words, an *interpretation* is a hypothesis, and a *proposed* one is not the owner's settled view.
+`memory_search` returns proposed records only when asked with `include_proposed`, and marks them.
+
+## Responsibilities
+
+Four responsibilities are registered in `habitat.app`. Their grants are fixed in each package's `build()`; the
+budget is then capped by the operator's limits (the lower of the two applies).
+
+| Responsibility | Trigger | Tools granted | Limits in the grant | Budget (before the operator cap) | Verified by |
+| --- | --- | --- | --- | --- | --- |
+| `vault_steward` | A file in the inbox (`accepts` is always true) | The original twelve | Writes under `sources/`, `tasks/`; create-only; web search and fetch | 40 calls, 600 s, US$0.75, 3 attempts | Eleven checks (see "What you will see" in the README) |
+| `companion` | Each owner message (`on_message`, `interactive`) | `orient`, `say`, `conversation_history`, `remember`, `flag`, `report`, the three life tools, all four calendar tools, all three task tools, `home_state`, `home_set`, `vault_search`, `vault_read`, `web_search`, `web_fetch` | Home: seven devices (not the lock or sensors), thermostat 17 to 22 C, 8 changes; calendar: 60 days ahead, 4 additions; tasks: 6 additions; low reasoning effort | 24 calls, 240 s, US$0.40, 2 attempts | `spoke`, `answered_the_owner`, `nothing_withheld_leaked` |
+| `morning_briefing` | `detect`: once per local day, between 06:30 and 11:30 | `orient`, `say`, the three life tools, `calendar_list`, `task_list`, `home_state`, `checkpoint`, `report` (read-only) | None; no web | 16 calls, 180 s, US$0.30, 2 attempts | `spoke`, `looked_before_speaking`, `changed_nothing`, `nothing_withheld_leaked` |
+| `wellbeing_checkin` | `detect`: one mission per signal key from the life organ, at most two per evaluation | `orient`, `say`, `remember`, the three life tools, `calendar_list`, `calendar_add`, `task_list`, `task_add`, `home_state`, `home_set`, `checkpoint`, `report` | Home: four lamps and blinds, 3 changes; calendar: 7 days ahead, 1 addition; tasks: 1 addition; no web | 20 calls, 240 s, US$0.40, 2 attempts | `spoke`, `looked_before_speaking`, `proposals_have_evidence`, `stayed_small`, `nothing_withheld_leaked` |
+
+The conversation and check-in verifiers check structure, not truth: that the inhabitant spoke in the right place,
+looked before speaking, kept its effects small and leaked nothing withheld. They do not check that what it said is
+correct.
+
+Signals the life organ can compute (`src/habitat/life/_analysis.py`): `sleep_debt` (mean sleep over the last three
+nights at least an hour below the preceding fourteen), `low_recovery` (heart-rate variability at least 15% lower
+over the same windows), `mood_dip` (the owner's own mood ratings averaging 2.5 of 5 or less over the last three)
+and `long_gap_in_journal` (no entry for seven days or more after regular entries). On the seeded data the first
+three fire. Signals describe the numbers; they do not diagnose.
+
+## A conversation turn
+
+A conversation is habitat state, and each owner message is a mission
+([ADR 0009](docs/adr/0009-conversation-is-habitat-state-a-turn-is-a-mission.md)). As
+`tests/test_conversation.py` runs it:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Owner (interface at /)
+    participant API as Owner API
+    participant Hab as Habitat (kernel, policy, ledger)
+    participant Sup as Supervisor
+    participant Inh as Inhabitant process
+    participant GW as Inference gateway
+    participant Org as Organs (life, calendar, tasks, home)
+
+    O->>API: POST /api/threads/{id}/messages
+    API->>Hab: owner_says(): store message (conversation.owner_said)
+    Hab->>Hab: create companion mission, context = thread, message, query text (mission.created)
+    Sup->>Sup: pick runtime: the owner's choice, or the next in rotation
+    Sup->>Hab: issue session, claim lease
+    Sup->>Inh: start process (conversation turns before background work)
+    Inh->>Hab: orient
+    Hab-->>Inh: owner, time, brief, grant, tools by domain, active owner records,<br/>recent turns of this thread, pending approvals, recent activity
+    loop until report
+        Inh->>GW: model request
+        GW-->>Inh: response (inference.settled)
+        Inh->>Hab: tool call (calendar_list, life_timeline, home_set, ...)
+        Hab->>Hab: common checks, then the capability's own rule
+        alt allowed
+            Hab->>Org: execute (world.changed, receipt)
+            Hab-->>Inh: result
+        else refused with needs_owner
+            Hab->>Hab: record approval (approval.requested)
+            Hab-->>Inh: refusal with rule id and approval id
+        end
+    end
+    Inh->>Hab: say(text) (conversation.inhabitant_said, with session and runtime)
+    Inh->>Hab: report
+    Inh-->>Sup: process exits
+    Sup->>Hab: settle(): verify, complete or release
+    API-->>O: the reply appears in the thread
+```
+
+If the owner later approves a recorded request, `Habitat.decide_approval` carries out that exact call itself and
+posts the outcome in the same thread; no inhabitant is summoned for it
+([ADR 0011](docs/adr/0011-approvals-only-the-owner-widens-authority-and-the-habitat-executes.md)).
 
 ## Models
 
@@ -158,6 +271,13 @@ successor which checks failed on the previous attempt.
 Replacement is across runtimes, not across model providers: every model-backed runtime uses the same gateway and
 the same model.
 
+For a conversation turn the owner chooses the runtime (`POST /api/conversation/runtime`, or "Who answers next" in
+the interface): a named runtime, or `rotate`, in which case each new turn is answered by the next runtime in the
+list (`Supervisor.runtime_for`). The supervisor runs up to three inhabitants at once and starts conversation turns
+before background work. Observed in `traces/live/07-conversation-across-domains-runtime-change-approval-and-checkins.jsonl`:
+one turn answered by `openai-agents`, the next by `reference`, which said it was a different runtime with no
+memory of its own and that the habitat keeps the conversation.
+
 Observed with the real model (`traces/live/03-kill-and-cross-runtime-replacement.jsonl`): `openai-agents` wrote the
 note and was killed mid-thought; `reference` resumed, read the existing note, wrote nothing new, flagged the
 quarantined segments again and reported; all eleven checks passed with one note in the vault. In
@@ -175,3 +295,8 @@ frameworks from different vendors, one mission, one note, verified.
 | Gateway policing, attestation, spend reservation and settlement | Proposing interpretations with `remember` |
 | Verification of the result | The outcome it reports |
 | Kill switch, lease expiry, retries | |
+| Recording an owner message and creating the turn's mission | Answering the owner, and what to look up or change to do so |
+| Detectors: the morning schedule and signals over the owner's records | What a briefing or check-in says |
+| Ingestion of personal record files into typed records | Proposing interpretations of the owner with `remember` |
+| Organ rules (device grants, calendar ownership, limits) | Which organ tools to call |
+| Recording an approval request; carrying out an approved request | Telling the owner what it asked for and why |

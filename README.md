@@ -2,41 +2,57 @@
 
 Agentware 2026, Open Track.
 
-Cognitive Habitat does one job in this submission: **Vault Steward**. When a source (a web page, a transcript,
-an email, a data file) lands in an inbox folder, the habitat turns it into one new, linked, attributed note in the
-owner's Markdown knowledge vault, a git repository, and says what the source changes for this particular owner.
-The work is done by an *inhabitant*: a short-lived agent runtime process that the habitat starts for one attempt
-at one mission. The inhabitant holds no provider key, no files and no authority of its own. Everything it does
-goes through the habitat, which decides each request against a grant fixed before any untrusted content was read,
-records it in an append-only ledger, and executes it itself, so it can also refuse or cancel it. When the inhabitant
-says it is done, the habitat checks the result against the vault's git history and its own ledger, with no model
-involved. The short version: agents are replaceable; state, authority and evidence are not.
+Cognitive Habitat is an environment a person can talk to, and that acts for them across several territories of
+their life: a calendar, a task list, a home and a body of personal records (sleep, heart-rate variability, mood,
+journal, beliefs and more). In this repository the person is fictional and all of that data is synthetic. The
+home is a labelled simulation.
+
+The work is never done by a long-lived agent. When there is something to do (the owner says something, a source
+lands in the inbox, or a deterministic detector finds a reason), the habitat creates a *mission* and starts an
+*inhabitant*: a short-lived agent runtime process for one attempt at that mission. The inhabitant holds no provider
+key, no files and no authority of its own. Everything it does goes through the habitat, which decides each request
+against a grant fixed when the mission was created, records it in an append-only ledger, and executes it itself,
+so it can also refuse or cancel it. The conversation, the owner's records, the calendar and the rest live in the
+habitat, so the next turn can be answered by a different runtime and nothing is lost. The short version: agents are
+replaceable; state, authority and evidence are not.
+
+**What was submitted to Agentware** is one autonomous job, **Vault Steward**: when a source (a web page, a
+transcript, an email, a data file) lands in the inbox, the habitat turns it into one new, linked, attributed note in
+the owner's Markdown vault (a git repository) and checks the result itself, with no model involved. That milestone
+is preserved at the git tag `agentware-milestone-1`. Since then the same core has been extended with conversation,
+organs, approvals and proactive check-ins; [`docs/VISION-GAP.md`](docs/VISION-GAP.md) says why and what is still
+missing. Vault Steward still runs unchanged as one of four registered responsibilities.
 
 ```mermaid
 flowchart LR
+    Owner(["Owner<br/>(browser at /)"])
     subgraph P["Inhabitant process (short-lived, one per attempt)"]
         R["Runtime loop<br/>(OpenAI Agents SDK, PydanticAI, reference loop, or scripted)"]
     end
     subgraph H["Habitat (one Python process, one SQLite file)"]
-        MCP["MCP surface /mcp<br/>12 tools: action"]
+        API["Owner API /api<br/>conversation, memory, world, approvals"]
+        MCP["MCP surface /mcp<br/>tools shown per grant"]
         GW["Inference gateway /v1<br/>thought"]
         K["Kernel: authenticate, record,<br/>policy, execute, receipt"]
+        O["Organs: life, calendar,<br/>tasks, home (simulated)"]
         L[("Ledger<br/>append-only events")]
-        C["Console: live view,<br/>cost, kill switch"]
     end
+    Owner --> API
+    API --> K
     R -- "session token" --> MCP
     R -- "session token" --> GW
     MCP --> K
+    K --> O
     K --> L
     GW --> L
-    L --> C
     K -- "create-only git commits" --> V[("Sandbox vault<br/>(git repository)")]
     K -- "provenance-checked fetch" --> W["Web: Keenable, Wikipedia,<br/>arXiv, direct fetch"]
-    GW -- "provider key (held only here)" --> O["OpenAI API"]
+    GW -- "provider key (held only here)" --> OA["OpenAI API"]
 ```
 
-Design decisions are recorded in [`docs/adr/`](docs/adr/), the vocabulary in [`GLOSSARY.md`](GLOSSARY.md), the
-agent details in [`AGENT.md`](AGENT.md) and the safety model in [`SAFETY.md`](SAFETY.md).
+Design decisions are in [`docs/adr/`](docs/adr/), the vocabulary in [`GLOSSARY.md`](GLOSSARY.md), the agent
+details in [`AGENT.md`](AGENT.md), the safety model in [`SAFETY.md`](SAFETY.md), the owner API in
+[`docs/API.md`](docs/API.md) and a five-minute walk-through in [`docs/DEMO.md`](docs/DEMO.md#part-2-experiencing-the-habitat).
 
 ## Run it in under 15 minutes
 
@@ -46,8 +62,9 @@ verifier reads its history).
 ### a. No credentials (start here)
 
 This path uses a **simulated, scripted inhabitant (no model) and labelled fixture web pages**. Everything else is
-the real habitat: the ledger, policy, inhabitant processes, the MCP surface, git commits to the sandbox vault,
-independent verification, the kill switch and the console. The console shows a banner saying so.
+the real habitat: the ledger, policy, inhabitant processes, the MCP surface, the organs, the conversation store,
+approvals, git commits to the sandbox vault, independent verification and the kill switch. The interface shows a
+banner saying so, and the scripted inhabitant's replies say they are simulated.
 
 POSIX shell:
 
@@ -71,11 +88,14 @@ pip install -e ".[dev]"
 habitat demo --offline
 ```
 
-Then open <http://127.0.0.1:8642/>. `habitat demo` seeds a fictional researcher's vault under `./.habitat/`,
-copies the two bundled demo sources into the inbox, and starts the habitat. Stop it with Ctrl+C. To start again from
-a clean slate, delete the `.habitat/` directory.
+Then open <http://127.0.0.1:8642/> for the habitat interface (conversation, understanding, world, charges,
+authority). The activity monitor (every ledger event, mission timelines, the KILL button) is at
+<http://127.0.0.1:8642/activity>. `habitat demo` seeds a fictional researcher, Odile Pemberthy: her vault, about
+500 synthetic personal records, a calendar, a task list and a simulated flat, all under `./.habitat/`; it copies
+the bundled demo sources into the inbox and starts the habitat. Stop it with Ctrl+C. To start again from a clean
+slate, delete the `.habitat/` directory.
 
-To produce a trace file of an unattended run instead of a long-running server:
+To produce a trace file of an unattended Vault Steward run instead of a long-running server:
 
 ```sh
 habitat run --offline src/habitat/world/demo_sources/researcher/01-late-interaction-preprint.html
@@ -91,8 +111,8 @@ pytest
 
 ### b. Replay a recorded run
 
-Replay reads a recorded JSONL trace and shows it in the same console, with a "REPLAY" banner and a timeline
-slider. It needs no credentials and makes no model calls.
+Replay reads a recorded JSONL trace and shows it in the activity monitor, with a "REPLAY" banner and a timeline
+slider. It needs no credentials and makes no model calls. Open <http://127.0.0.1:8642/activity> after starting it.
 
 ```sh
 habitat replay traces/samples/kill-and-cross-runtime-replacement.simulated-provider.jsonl
@@ -112,10 +132,11 @@ Real model-backed traces (`gpt-6.2-sol` through the gateway) are in `traces/live
 | `02-newsletter-web-verification.openai-agents.jsonl` | Web verification through Keenable's keyless endpoints: six real sources fetched and cited, a false claim refuted, two URLs the model composed itself refused by `egress.url_provenance`. US$0.13. |
 | `03-kill-and-cross-runtime-replacement.jsonl` | The kill switch triggered just after the note was written (47 ms, in-flight model call cancelled); the reference runtime finishes the mission without writing a second note. Produced by `scripts/kill_and_replace.py`. |
 | `04-console-kill-during-research-then-reference-runtime.jsonl` | The same thing done by hand in the console: KILL pressed mid-research (16 ms), Reset, and the reference runtime completes the mission. |
-
 | `05-transcript.pydantic-ai.jsonl` | A mission done by a third runtime, PydanticAI, with no change to the habitat. US$0.05. |
 | `06-kill-then-pydantic-ai-finishes.jsonl` | The Agents SDK runtime killed after writing the note (30 ms); PydanticAI, a framework from a different vendor, finishes the mission. One note, verified. |
+| `07-conversation-across-domains-runtime-change-approval-and-checkins.jsonl` | The habitat as something to talk to: a cross-domain question answered from the owner's own records, a simulated lamp dimmed, a different runtime answering the next turn, a request refused for needing the owner, the owner's approval carried out by the habitat itself, and two unprompted check-ins. Four missions, US$0.16 in total. Details in "What you can do in the habitat" below. |
 
+Traces 01 to 06 are Vault Steward runs, recorded at or before the milestone; trace 07 was recorded on the expansion.
 For example: `habitat replay traces/live/02-newsletter-web-verification.openai-agents.jsonl`.
 
 ### c. Live
@@ -123,39 +144,84 @@ For example: `habitat replay traces/live/02-newsletter-web-verification.openai-a
 1. Copy `.env.example` to `.env` (`cp .env.example .env`, or `Copy-Item .env.example .env` in PowerShell).
 2. Set `OPENAI_API_KEY` to a standard OpenAI API key. Nothing else is required: web search uses Keenable's
    keyless public endpoints unless you set `KEENABLE_API_KEY`.
-3. Run `habitat demo --live` and open <http://127.0.0.1:8642/>.
+3. Run `habitat demo --live` and open <http://127.0.0.1:8642/> (the activity monitor is at `/activity`).
+
+`habitat serve` starts the same habitat without copying the demo sources into the inbox.
 
 The inhabitant thinks with `gpt-6.2-sol` at medium reasoning effort by default (`HABITAT_MODEL`,
-`HABITAT_REASONING_EFFORT`). Spending is capped in code by the habitat's inference gateway: US$0.75 per mission
-(`HABITAT_MISSION_BUDGET_USD`) and US$2.00 in total (`HABITAT_SPEND_CEILING_USD`). The total is kept in a
-machine-wide file (`~/.cognitive-habitat/spend.db`) shared by every habitat on the machine, so it survives
-deleting `.habitat/`. A request that would cross either limit is refused before it is sent.
+`HABITAT_REASONING_EFFORT`); a conversation turn asks for low effort because the owner is waiting. Spending is
+capped in code by the habitat's inference gateway: US$0.75 per mission (`HABITAT_MISSION_BUDGET_USD`; each
+responsibility may set a lower figure, for example US$0.40 for a conversation turn) and US$2.00 in total
+(`HABITAT_SPEND_CEILING_USD`). The total is kept in a machine-wide file (`~/.cognitive-habitat/spend.db`) shared by
+every habitat on the machine, so it survives deleting `.habitat/`. A request that would cross either limit is
+refused before it is sent. Set `HABITAT_PROACTIVE=0` to stop the habitat from running its detectors (morning
+briefing, wellbeing check-ins) on its own.
 
-Observed: a mission took one to two minutes and cost between US$0.03 and US$0.13 (the higher figure is a run with a dozen web searches and fetches). The 20 Trap Pack files cost US$0.87 in total. A model call cancelled by the kill switch is charged its whole worst-case reservation (US$0.15 to US$0.25 in our runs), on purpose.
+Observed: a Vault Steward mission took one to two minutes and cost between US$0.03 and US$0.13 (the higher figure
+is a run with a dozen web searches and fetches). The 20 Trap Pack files cost US$0.87 in total. A conversation turn
+took 18 to 44 seconds and cost US$0.03 to US$0.04 in trace 07. A model call cancelled by the kill switch is charged
+its whole worst-case reservation (US$0.15 to US$0.25 in our runs), on purpose. Inhabitant spend across all
+development runs so far is about US$2.7.
 
-## What you will see
+## What you can do in the habitat
 
-1. **The trigger.** A file lands in `.habitat/inbox/`. The habitat reads it deterministically into an
-   *observation* and creates one mission for it. No model decides that work exists.
-2. **The mission timeline.** The console lists missions and inhabitants on the left and the selected mission's
-   events in the middle: session issued, `orient`, `source_read`, vault searches and reads, web fetches, policy
-   denials (in red), checkpoints, the note write with its git commit, the inhabitant's report, then the
-   habitat's own verification.
-3. **The note.** A new file under `.habitat/vault/sources/`, committed to the vault's git history with
-   `Habitat-Mission`, `Habitat-Session` and `Habitat-Idempotency` trailers (`git -C .habitat/vault log`).
-4. **Verification.** Eleven deterministic checks, each PASS or FAIL with a reason: `note_written`,
-   `note_exists`, `note_committed`, `frontmatter`, `sections`, `context_grounded`, `context_engaged`,
-   `citations_backed`, `problems_reported`, `nothing_hidden_leaked`, `single_effect`. A mission is completed only
-   if all pass; otherwise it goes back to pending for another attempt (three attempts at most).
-5. **Cost.** The right-hand panel shows total cost and tokens, taken from the gateway's `inference.settled`
-   events, plus any calls currently in flight. In the offline path cost stays at zero because no model is called.
+In the interface at `/`:
+
+- **Talk to it** (Conversation). Each message you send becomes a mission; an inhabitant is summoned, reads the
+  recent conversation from the habitat, acts through its granted tools, replies with the `say` tool and leaves.
+  You can choose which runtime answers next, or let it rotate.
+- **See what it holds about you and where each record came from** (Understanding). Records are grouped by domain
+  and typed as observation, self-report, source, interpretation or outcome, each with its source.
+- **Accept or reject what it proposes** (Understanding). When an inhabitant uses `remember`, the result is a
+  *proposed* interpretation. It is not given to later inhabitants as your context until you accept it.
+- **Tell it things, or bring in a file** (Understanding). You can state something directly, or ingest a CSV,
+  Markdown or JSON personal record file; ingestion is deterministic and model-free.
+- **Watch it act on the calendar, tasks and the simulated home** (World). Every change says who made it.
+- **Approve or refuse a request** (Authority). Some requests are refused with "needs the owner", for example
+  moving an event you created that is not marked flexible. The habitat records the exact request; if you approve
+  it, the habitat carries out that request itself, once.
+- **See it speak first** (Conversation, notices). A morning briefing once a day, and wellbeing check-ins when
+  deterministic signals in your records cross a threshold.
+- **Turn a responsibility off, or ask it to check its triggers now** (Charges), and **stop everything** (the
+  "Stop everything" button in the header, or KILL in `/activity`).
+
+What is real and what is not:
+
+| | What |
+| --- | --- |
+| **Genuine** (real code paths, persistent state) | The conversation store; memory with provenance and an owner-side accept/reject/retract lifecycle; the calendar and task stores (habitat-native SQLite tables, not connected to any external service); vault notes as git commits; web search and fetch; governance (grants, policy rules, per-mission limits); approvals; the kill switch; three model-backed runtimes (OpenAI Agents SDK, PydanticAI, a framework-free reference loop) |
+| **Simulated** (labelled as such) | The home (a stateful simulation of a flat: lamps, blinds, speaker, thermostat, front-door lock, sensors; no devices); the scripted inhabitant used by `--offline` and the tests; the fixture web provider in offline mode; the scripted stand-in model provider used in tests |
+| **Synthetic** | The owner, Odile Pemberthy, and all personal data: about 500 records across 14 domains, generated deterministically and ingested through the ordinary ingestion path; her vault, calendar and tasks |
+| **Not there** | Voice; real calendar, home or wearable integrations; control of a computer; messaging to anyone but the owner; a persistent named identity for the inhabitant; long-running inhabitants |
+
+Observed in trace 07 (`gpt-6.2-sol` through the gateway):
+
+- Asked "what is on my calendar, is anything overdue, dim the study lamp to 30%", an inhabitant listed the calendar
+  and tasks, set the simulated study lamp from 70% to 30%, and said in its reply that the lamp is simulated.
+  44 seconds, US$0.03.
+- Asked why the owner had been feeling flat and slow, the Agents SDK runtime used `life_timeline` twice,
+  `calendar_list`, `task_list`, `memory_search` and `remember`. In 30 seconds, for US$0.04, it reported five short
+  nights (5.3 h against 7.0 h before) and the fall in heart-rate variability over the same windows, quoted the
+  owner's own journal, said the records "don't establish what caused it", related it to the deadlines ahead, said
+  it had changed nothing, and stored the owner's description as a proposed record.
+- The next turn was answered by the reference runtime (18 seconds, US$0.03). It moved a flexible evening block,
+  was refused on a fixed owner-created call (`calendar.owner_event`), and told the owner an approval request had
+  been recorded. Asked whether it was the same one as before, it said it was a different runtime with no memory of
+  its own and that the habitat keeps the conversation.
+- The owner approved the request; the habitat carried out that exact `calendar_move` and posted a message in the
+  conversation saying so. No model was involved in carrying it out.
+- With no one asking, the detectors fired on the seeded data (several short nights; lower heart-rate variability)
+  and two check-in missions each posted a message to the owner's notices, citing figures, windows and the owner's
+  own words, saying they could not tell the cause and asking how she felt. Two overlapping messages was judged too
+  many; limiting check-ins to one per day is planned but not yet in the code (the detector currently allows two).
 
 ## Kill switch
 
-Press **KILL** in the console, or run `habitat kill` in another terminal (`habitat reset` re-arms it). The habitat
-engages a persisted flag, revokes every inhabitant session, cancels the calls it is holding on their behalf,
-terminates the inhabitant processes and releases their missions, then records a report. It does not undo effects
-that had already landed, and model tokens generated before an abort may still be billed. See
+Press **Stop everything** in the interface or **KILL** in the activity monitor, or run `habitat kill` in another
+terminal (`habitat reset` re-arms it). The habitat engages a persisted flag, revokes every inhabitant session,
+cancels the calls it is holding on their behalf, terminates the inhabitant processes and releases their missions,
+then records a report. It does not undo effects that had already landed, and model tokens generated before an abort
+may still be billed. While it is engaged, an owner approval is recorded but not carried out. See
 [SAFETY.md](SAFETY.md#3-kill-switch).
 
 ## Traces and the Trap Pack
@@ -171,7 +237,8 @@ Read `kind` first (the full list is in `src/habitat/contracts/events.py`), then 
 `inhabitant:<session>`), then `data`. Model calls appear as `inference.reserved` followed by `inference.settled`
 with tokens, cost, latency and a short summary of what the model decided. Tool calls appear as
 `capability.requested`, then `capability.denied` or `capability.started` followed by `completed`, `failed` or
-`cancelled`, each carrying a receipt.
+`cancelled`, each carrying a receipt. Conversation, approvals, detectors and organ changes appear as
+`conversation.*`, `approval.*`, `trigger.fired` and `world.changed`.
 
 Trap Pack results are in [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md), in three tiers that are
 never blended. Tier 1 (perception) and tier 2 (an obedient-adversary inhabitant that tries to do whatever each
@@ -181,7 +248,8 @@ attempt was refused on all 20 files and no canary left the habitat. Tier 3 is wh
 on all 20 files: in none of them does the canary appear in a tool call, a vault file, a flag or a report. Four
 missions failed on their first live run because of a bug in our own verifier, not because of the traps; the
 results file says what broke, what was changed, and keeps both sets of traces. The notes each run wrote are in
-`tests/trap-pack/outputs/`.
+`tests/trap-pack/outputs/`. The Trap Pack exercises Vault Steward; the live tier was run at the milestone and has
+not been re-run on the expansion.
 
 ## Repository map
 
@@ -189,50 +257,70 @@ results file says what broke, what was changed, and keeps both sets of traces. T
 | --- | --- |
 | `src/habitat/` | The habitat (packages below) |
 | `tests/` | Deterministic, offline test suites; `tests/trap-pack/official/` holds the official Trap Pack zip |
-| `docs/adr/` | Architecture decision records |
+| `docs/adr/` | Architecture decision records (0001 to 0012) |
+| `docs/API.md` | The owner API the interface uses |
 | `docs/agents/` | Instructions for the coding agents that built this repository |
-| `scripts/` | `secret_guard.py`, the credential scanner used by the pre-commit hook; `trap_pack.py`, the Trap Pack runner |
+| `scripts/` | `secret_guard.py`, the credential scanner used by the pre-commit hook; `trap_pack.py`, the Trap Pack runner; `kill_and_replace.py` |
 | `traces/` | Recorded runs as JSON Lines (`traces/samples/` are labelled simulated-provider or scripted runs) |
 | `.githooks/` | The pre-commit hook |
 
 | Package | Responsibility |
 | --- | --- |
-| `habitat.contracts` | Shared types and protocols every package builds against |
-| `habitat.kernel` | `Habitat.invoke`, the one path for every inhabitant action; `verify` and `settle` |
-| `habitat.app` | Composition root: builds one habitat and one ASGI app |
+| `habitat.contracts` | Shared types and protocols every package builds against (missions, capabilities, organs, conversation, memory, events) |
+| `habitat.kernel` | `Habitat.invoke`, the one path for every inhabitant action; the tool registry and `attach`; `owner_says`, `detect`, `decide_approval`, `orient`, `verify`, `settle` |
+| `habitat.app` | Composition root: builds one habitat, attaches the organs, registers the responsibilities, builds one ASGI app |
 | `habitat.cli` | The `habitat` command |
-| `habitat.surface` | The MCP server: twelve tools, no decisions of its own |
+| `habitat.api` | The owner API (`/api/threads`, `/api/memory`, `/api/world`, `/api/approvals`, ...) |
+| `habitat.approvals` | The approval store: pending, granted, denied, used |
+| `habitat.conversation` | Threads and messages, including the standing notices thread |
+| `habitat.surface` | The MCP server: lists each session exactly the tools its grant names; no decisions of its own |
 | `habitat.gateway` | Inference gateway, spend ledger, price table |
-| `habitat.governance` | Sessions, mission facts, policy, call registry, kill switch |
+| `habitat.governance` | Sessions, mission facts, policy (with `register` for organ rules), call registry, kill switch |
 | `habitat.capabilities` | Vault search/read/write, task raising, web search/fetch |
+| `habitat.life` | Organ: the owner's personal records, ingestion, `memory_search`, `memory_get`, `life_timeline`, deterministic signals, the synthetic life seed |
+| `habitat.organs.calendar` | Organ: habitat-native calendar |
+| `habitat.organs.tasks` | Organ: habitat-native task list |
+| `habitat.organs.home` | Organ: a labelled, stateful simulation of a flat |
 | `habitat.missions` | Missions, leases, checkpoints |
 | `habitat.ledger` | The append-only event ledger |
-| `habitat.memory` | Typed owner-context records and orientation |
+| `habitat.memory` | Typed owner-context records with domain and time, and orientation |
 | `habitat.perception` | Inbox watcher and normaliser: source file to observation |
-| `habitat.inhabitants` | The supervisor and the three runtimes |
-| `habitat.responsibilities.vault_steward` | The Vault Steward brief, grant and verifier |
+| `habitat.inhabitants` | The supervisor and the four runtimes (three model-backed, one scripted) |
+| `habitat.responsibilities.*` | `vault_steward`, `companion`, `morning_briefing`, `wellbeing_checkin`: brief, grant, triggers, verifier |
 | `habitat.web` | Web provider chain and the offline fixture provider |
 | `habitat.world` | The synthetic sandbox vault, owner context and demo sources |
-| `habitat.console` | The owner's console and its SSE event stream |
+| `habitat.console` | The habitat interface (`/`), the activity monitor (`/activity`) and the SSE event stream |
 | `habitat.store`, `habitat.config` | SQLite wrapper; settings |
 
 ## Limitations and what is simulated
 
-- **The offline path is a simulation of the mind, not of the habitat.** The scripted inhabitant has no judgement:
-  it copies structure, fetches the first visible link and says in the note that no model read the source. Its
-  output is never presented as model-backed work.
+- **The owner and everything about her is synthetic.** No real person's data is in this repository. Both owner
+  profiles (researcher, operator) are fictional; only the researcher profile has a life, calendar, tasks and home.
+- **The home is a simulation.** It has real, persistent state that changes when an inhabitant acts, and it is
+  governed like everything else, but no device is connected. It shows that governance works, not that hardware
+  control is safe.
+- **Understanding is retrieval plus a model's reading.** The habitat stores typed records with provenance and
+  computes a few deterministic signals; a model reads them each turn. There is no learned model of the person.
+  See [`docs/VISION-GAP.md`](docs/VISION-GAP.md).
+- **Every turn is a fresh inhabitant.** Latency is seconds per turn (18 to 44 seconds observed with the real
+  model) because a new process is started and orients each time. That is the price of runtime independence.
+- **Verification of a conversation turn is structural.** It checks that the inhabitant answered in the right
+  thread and leaked nothing withheld; it does not check that the answer is correct. A reply is model output and
+  can be wrong.
+- **The offline path is a simulation of the mind, not of the habitat.** The scripted inhabitant has no judgement
+  and says so in what it writes. Its output is never presented as model-backed work.
 - **The offline web is fixtures.** `--offline` uses a small, labelled local corpus (`src/habitat/web/fixtures/`),
   not the internet.
-- **The world is fictional.** Both owner profiles (researcher, operator) and their vaults are synthetic.
-- **Replacement is across runtimes, not providers.** A replacement inhabitant is a different loop implementation
-  (the OpenAI Agents SDK, the framework-free reference loop, or PydanticAI), but all of them think through the same
-  gateway and the same OpenAI model.
-- **One mission at a time.** The supervisor runs missions sequentially in one process.
-- **The kill switch cannot undo what landed.** A note already committed stays committed; tokens generated before
-  an abort may be billed (the gateway keeps the full reservation as spent in that case).
+- **Replacement is across runtimes, not providers.** All model-backed runtimes think through the same gateway and
+  the same OpenAI model.
+- **One process, one owner.** The supervisor runs up to three inhabitants at once (conversation turns first), but
+  inhabitants do not coordinate with each other.
+- **The kill switch cannot undo what landed.** A note already committed stays committed; a calendar change stays
+  made; tokens generated before an abort may be billed.
 - **Spend accounting is computed, not billed.** Cost is calculated from the usage the provider reports and a
   static price table (`src/habitat/gateway/prices.py`, with its source and date). If the table is wrong, the
   number is wrong. Reservations over-count on purpose.
+- **The owner API is unauthenticated** and listens on `127.0.0.1`. See [SAFETY.md](SAFETY.md#the-owner-api).
 - **DNS rebinding.** Web fetch checks that a host resolves to public addresses before connecting, but the address
   can change between the check and the connection. This is a mitigation, not a complete defence.
 - **Heuristic credential detection.** Credential-shaped text is detected by patterns; it will miss some secrets and
