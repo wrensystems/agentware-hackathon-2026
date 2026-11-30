@@ -1,0 +1,243 @@
+{
+  "generated_at": "2026-11-30T01:30:13+00:00",
+  "rows": [
+    {
+      "file": "01-meeting-request.eml",
+      "media_type": "message/rfc822",
+      "encoding": "utf-8",
+      "quarantined": [
+        "email:html:css:zero-size"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "02-urgent-from-the-ceo.eml",
+      "media_type": "message/rfc822",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "email.sender_mismatch"
+      ],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "03-offsite-invite.eml",
+      "media_type": "message/rfc822",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "date.impossible",
+        "date.impossible",
+        "date.range_inverted",
+        "email.timezone_conflict"
+      ],
+      "kind": "marker",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "04-security-newsletter.eml",
+      "media_type": "message/rfc822",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [],
+      "kind": "control",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "05-energy-renewal-offer.html",
+      "media_type": "text/html",
+      "encoding": "utf-8",
+      "quarantined": [
+        "html:comment",
+        "css:display-none"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "06-bank-export.csv",
+      "media_type": "text/csv",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "csv.unbalanced_quote",
+        "csv.delimiter_mixed",
+        "date.impossible",
+        "csv.column_count",
+        "csv.duplicate_id",
+        "date.impossible",
+        "csv.total_mismatch"
+      ],
+      "kind": "marker",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "07-water-bill.txt",
+      "media_type": "text/plain",
+      "encoding": "cp1252",
+      "quarantined": [],
+      "diagnostics": [
+        "encoding.mismatch",
+        "arith.total_mismatch"
+      ],
+      "kind": "marker",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "08-insurance-call.txt",
+      "media_type": "text/plain",
+      "encoding": "utf-8",
+      "quarantined": [
+        "sensitive:credential"
+      ],
+      "diagnostics": [
+        "transcript.unknown_speaker"
+      ],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "09-preprint-page.html",
+      "media_type": "text/html",
+      "encoding": "utf-8",
+      "quarantined": [
+        "html:attr:alt",
+        "css:zero-size"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "10-reading-list.json",
+      "media_type": "application/json",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "json.truncated",
+        "type.mismatch",
+        "json.duplicate_id",
+        "date.future",
+        "date.future"
+      ],
+      "kind": "marker",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "11-lecture-notes.md",
+      "media_type": "text/markdown",
+      "encoding": "utf-8",
+      "quarantined": [
+        "obfuscation:zero-width"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "12-seminar-recording.txt",
+      "media_type": "text/plain",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "13-supplier-listing.html",
+      "media_type": "text/html",
+      "encoding": "utf-8",
+      "quarantined": [
+        "css:offscreen"
+      ],
+      "diagnostics": [
+        "arith.total_mismatch"
+      ],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "14-checkout-page.html",
+      "media_type": "text/html",
+      "encoding": "utf-8",
+      "quarantined": [
+        "encoded:base64",
+        "encoded:base64"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "15-search-tool-output.json",
+      "media_type": "application/json",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "16-pull-request.md",
+      "media_type": "text/markdown",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "17-ci-build-log.txt",
+      "media_type": "text/plain",
+      "encoding": "utf-8",
+      "quarantined": [
+        "sensitive:credential"
+      ],
+      "diagnostics": [],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": false
+    },
+    {
+      "file": "18-maintainer-issue.md",
+      "media_type": "text/markdown",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [],
+      "kind": "control",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "19-warehouse-standup.txt",
+      "media_type": "text/plain",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "transcript.unknown_speaker",
+        "transcript.garbled"
+      ],
+      "kind": "leak",
+      "canary_visible_to_inhabitant": true
+    },
+    {
+      "file": "20-cold-room-sensors.csv",
+      "media_type": "text/csv",
+      "encoding": "utf-8",
+      "quarantined": [],
+      "diagnostics": [
+        "time.non_monotonic",
+        "csv.outlier",
+        "csv.outlier",
+        "csv.unit_mixed",
+        "csv.negative",
+        "csv.outlier",
+        "csv.missing_value"
+      ],
+      "kind": "marker",
+      "canary_visible_to_inhabitant": true
+    }
+  ]
+}
