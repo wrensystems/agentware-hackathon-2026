@@ -19,6 +19,7 @@ from ..contracts import (
     KillEngaged,
     LeaseConflict,
     Mission,
+    MissionState,
 )
 from ..kernel import Habitat
 
@@ -57,7 +58,8 @@ def inhabitant_env(habitat: Habitat, *, token: str, model: str) -> dict[str, str
 
 
 class Supervisor:
-    def __init__(self, habitat: Habitat, *, runtimes: list[str], python: str | None = None, poll_seconds: float = 0.5):
+    def __init__(self, habitat: Habitat, *, runtimes: list[str], python: str | None = None, poll_seconds: float = 0.5,
+                 max_parallel: int = 3, proactive: bool = True, detect_seconds: float = 20.0):
         unknown = [r for r in runtimes if r not in RUNTIMES]
         if unknown or not runtimes:
             raise ValueError(f"unknown runtime(s) {unknown}; known: {sorted(RUNTIMES)}")
@@ -65,6 +67,9 @@ class Supervisor:
         self.runtimes = runtimes
         self.python = python or sys.executable
         self.poll_seconds = poll_seconds
+        self.max_parallel = max(1, max_parallel)
+        self.proactive = proactive                 # evaluate responsibilities' detectors in run_forever
+        self.detect_seconds = detect_seconds
         self._procs: dict[str, asyncio.subprocess.Process] = {}
         self._stop = asyncio.Event()
         habitat.kill.on_terminate(self.terminate_all)
@@ -84,9 +89,25 @@ class Supervisor:
         return pids
 
     # -------------------------------------------------------------- one attempt
+    def _interactive(self, mission: Mission) -> bool:
+        try:
+            return bool(self.h.missions.responsibility(mission.responsibility).interactive)
+        except HabitatError:
+            return False
+
     def runtime_for(self, mission: Mission) -> str:
-        """Rotate through the configured runtimes by attempt, so a replacement is a *different* runtime."""
-        return self.runtimes[mission.attempt % len(self.runtimes)]
+        """Which runtime to summon. Background work rotates by attempt, so a replacement is a *different*
+        runtime. A conversation turn uses the owner's choice — a named runtime, or "rotate", in which case
+        each turn is answered by the next runtime in the list: the conversation continues, the mind changes."""
+        n = len(self.runtimes)
+        if self._interactive(mission):
+            choice = self.h.conversation_runtime
+            if choice in self.runtimes:
+                base = self.runtimes.index(choice)
+            else:
+                base = int(self.h._flag_get("conversation_turns", "0")) % n
+            return self.runtimes[(base + mission.attempt) % n]
+        return self.runtimes[mission.attempt % n]
 
     async def run_mission(self, mission: Mission) -> Mission:
         h = self.h
@@ -100,8 +121,10 @@ class Supervisor:
             "runtime": runtime, "attempt": mission.attempt + 1})
         try:
             session, token = h.sessions.issue(mission_id=mission.id, runtime=runtime, model=model)
-        except KillEngaged:
+        except (KillEngaged, LeaseConflict):
             return mission
+        if self._interactive(mission) and mission.attempt == 0:    # one more conversation turn: advances the rotation
+            h._flag_set("conversation_turns", str(int(h._flag_get("conversation_turns", "0")) + 1))
         try:
             h.missions.claim(mission.id, session.id, lease_seconds=h.settings.lease_seconds)
         except LeaseConflict:
@@ -155,20 +178,55 @@ class Supervisor:
             return None
         return await self.run_mission(mission)
 
+    def _next(self, running: set[str]) -> Mission | None:
+        """The next mission to summon for: the owner waiting in a conversation comes before background work."""
+        self.h.missions.next_pending()                             # also reclaims expired leases
+        pending = [m for m in self.h.missions.list(states=[MissionState.PENDING]) if m.id not in running]
+        if not pending:
+            return None
+        pending.sort(key=lambda m: (not self._interactive(m), m.created_at))
+        return pending[0]
+
+    async def _guarded(self, mission: Mission) -> None:
+        try:
+            await self.run_mission(mission)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # one mission's failure must not take the supervisor down
+            self.h.ledger.append(K.NOTE, mission_id=mission.id,
+                                 data={"message": "supervisor error", "error": f"{type(exc).__name__}: {exc}"})
+
     async def run_forever(self) -> None:
-        while not self._stop.is_set():
-            try:
-                did = await self.step()
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:  # the supervisor must outlive any single failure
-                self.h.ledger.append(K.NOTE, data={"message": "supervisor error", "error": f"{type(exc).__name__}: {exc}"})
-                did = None
-            if did is None:
+        """The habitat's own loop: perceive, detect, and keep up to ``max_parallel`` inhabitants at work."""
+        running: dict[str, asyncio.Task] = {}
+        last_detect = 0.0
+        loop = asyncio.get_running_loop()
+        try:
+            while not self._stop.is_set():
+                try:
+                    for mid in [m for m, t in running.items() if t.done()]:
+                        running.pop(mid)
+                    if not self.h.kill.engaged():
+                        self.h.perceive()
+                        if self.proactive and loop.time() - last_detect >= self.detect_seconds:
+                            last_detect = loop.time()
+                            self.h.detect()
+                        while len(running) < self.max_parallel:
+                            mission = self._next(set(running))
+                            if mission is None:
+                                break
+                            running[mission.id] = asyncio.create_task(self._guarded(mission))
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # the supervisor must outlive any single failure
+                    self.h.ledger.append(K.NOTE, data={"message": "supervisor error", "error": f"{type(exc).__name__}: {exc}"})
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=self.poll_seconds)
                 except asyncio.TimeoutError:
                     pass
+        finally:
+            for task in running.values():
+                task.cancel()
 
     async def drain(self, *, max_missions: int = 100) -> list[Mission]:
         """Run until nothing is pending. Used by one-shot commands and tests."""
