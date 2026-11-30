@@ -11,10 +11,16 @@ known limits and the Trap Pack method. Each claim points at the code that enforc
 
 ### What an inhabitant can ask for at all
 
-The MCP surface (`src/habitat/surface/__init__.py`) exposes exactly twelve tools: `orient`, `source_read`,
-`vault_search`, `vault_read`, `vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`,
-`checkpoint`, `report`. None sends a message, makes a payment, deletes or edits an existing file, runs code or
-deploys anything. Test: `tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`.
+The MCP surface (`src/habitat/surface/__init__.py`) lists, per session, exactly the tools its mission's grant names,
+drawn from a registry: the original twelve (`orient`, `source_read`, `vault_search`, `vault_read`,
+`vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`, `checkpoint`, `report`), plus
+`say` and `conversation_history`, plus the capabilities of attached organs (calendar, tasks, simulated home, the
+owner's records). The Vault Steward's grant is the original twelve; none of those sends a message, makes a payment,
+deletes or edits an existing file, runs code or deploys anything
+(`tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`). Other
+responsibilities' grants do include tools that change the owner's world: `say` speaks to the owner, and organ
+capabilities add, move or cancel calendar events, add or update tasks and change simulated devices, each under its
+own rule (owner-created items and out-of-range settings need the owner's approval).
 
 Inhabitant processes are given no other tools: the Agents SDK runtime is configured with only the habitat's MCP
 server, and the gateway rejects any model request that declares a non-function (hosted or built-in) tool, or a
@@ -289,7 +295,10 @@ are labelled `untrusted_data`.
   OS sandbox, and this project does not claim one. See [ADR 0006](docs/adr/0006-sdk-runtimes-not-cli-agents.md).
 - **Local services are unauthenticated.** The console, its kill endpoint and the MCP and gateway endpoints listen
   on `127.0.0.1`. The console API has no authentication of its own; anyone with local access can press the kill
-  switch or read the ledger.
+  switch or read the ledger. State-changing `/api/` requests that carry a browser `Origin` other than the habitat
+  itself on a loopback name are refused, so a web page the owner opens (for example a link an inhabitant said)
+  cannot approve requests, reset the kill switch or write owner memory from their browser. That closes the
+  browser path only; it is not authentication, and any local process can still call the API.
 - **The ledger is tamper-resistant, not tamper-proof.** Triggers stop SQL updates and deletes; they do not protect
   the file from someone with filesystem access.
 - **Spend is computed.** It depends on the provider's reported usage and the static price table being correct.
