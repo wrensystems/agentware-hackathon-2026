@@ -102,6 +102,9 @@ main>section{min-height:0;overflow:auto;padding:16px 18px}
 .ok{color:var(--ok)} .bad{color:var(--deny)} .warn{color:var(--warn)} .info{color:var(--info)} .dim{color:var(--ink-2)}
 .decision{font-family:var(--serif);font-size:19px;line-height:1.4;margin-top:6px;padding-left:12px;border-left:4px solid var(--c,var(--p0))}
 .args{font-family:var(--mono);font-size:14px;background:var(--ground);border:1px solid var(--line);border-radius:4px;padding:5px 8px;margin-top:6px;word-break:break-all;color:var(--ink-2)}
+.money{margin-top:6px;font-size:18px;color:var(--ok)} .money b{color:var(--ink)}
+details.quiet{padding:6px 12px;background:transparent;border-style:dashed} details.quiet summary{cursor:pointer;color:var(--ink-2);font-size:15px} details.quiet .kv{margin-top:6px}
+.note-q{color:var(--ink-3);font-size:15px;padding:2px 0 0} .note-q .mono{font-size:13px;margin-top:2px;white-space:pre-wrap}
 .denied{border:3px solid var(--deny);background:var(--deny-bg)}
 .denied h3{color:var(--deny)}
 .denied .rule{display:inline-block;margin-top:6px;font-family:var(--mono);font-weight:700;font-size:17px;background:var(--deny);color:#2a0a06;padding:2px 10px;border-radius:4px}
@@ -227,7 +230,21 @@ const clip = (s, n) => { s = String(s == null ? "" : s); return s.length > n ? s
 const tstr = ms => new Date(ms).toLocaleTimeString("en-GB");
 const arr = v => Array.isArray(v) ? v : [];
 const tok = u => { u = u || {}; return [u.input_tokens ?? u.prompt_tokens ?? 0, u.output_tokens ?? u.completion_tokens ?? 0]; };
-const dtext = d => d == null ? "" : typeof d === "string" ? d : (d.summary || d.text || JSON.stringify(d));
+const shapeText = o => o && typeof o === "object" ? Object.keys(o).map(k => k + " " + (typeof o[k] === "string" ? o[k] : JSON.stringify(o[k]))).join(", ") : String(o == null ? "" : o);
+const argsText = a => { if (a == null) return ""; if (typeof a === "string") { try { a = JSON.parse(a); } catch (e) { return a; } } return typeof a === "object" ? Object.keys(a).map(k => k + "=" + JSON.stringify(a[k])).join(", ") : String(a); };
+function dtext(d) {
+  if (d == null) return "";
+  if (typeof d === "string") return d;
+  if (!Array.isArray(d)) return d.summary || d.text || JSON.stringify(d);
+  const out = [];
+  for (const it of d) {
+    if (it.type === "function_call") out.push("decided to call " + it.name + "(" + clip(argsText(it.arguments), 220) + ")");
+    else if (it.type === "message") out.push(clip(it.text, 300));
+    else if (it.type === "reasoning") out.push("(reasoned, no visible output)");
+    else if (it.type) out.push("(" + it.type + ")");
+  }
+  return out.join("; ");
+}
 
 let S, ST = {mode: "live", labels: [], spend: {}, kill: {}, in_flight: []}, SEL = null, USER_SEL = false;
 let KILLRESP = null, rendered = new Map(), dirty = false, firstPaint = true, wallAt = 0, speed = 1;
@@ -283,9 +300,9 @@ function ingest(e) {
       const c = Number(d.charged_usd) || 0; S.cost += c; if (m) m.cost += c; break; }
     case "capability.requested": S.pending.set(d.call_id, {id: d.call_id, kind: "capability", name: d.capability, t, session: e.session_id, mission: mid}); break;
     case "capability.denied": case "capability.completed": case "capability.failed": case "capability.cancelled": S.pending.delete(d.call_id); break;
-    case "kill.triggered": S.kill = {engaged: true, trig: e, done: null}; break;
+    case "kill.triggered": S.kill = {engaged: true, trig: e, done: null}; KILLRESP = null; break;
     case "kill.completed": S.kill.engaged = true; S.kill.done = e; break;
-    case "kill.reset": S.kill = {engaged: false, trig: null, done: null}; KILLRESP = null; break;
+    case "kill.reset": S.kill = {engaged: false, trig: S.kill.trig, done: S.kill.done, wasReset: true}; break;
   }
   dirty = true; wallAt = performance.now();
   return true;
@@ -312,8 +329,8 @@ function buildSteps(m) {
       let st = byCall.get(d.call_id);
       if (!st) { st = Object.assign(base, {type: "capability", key: "c" + d.call_id}); byCall.set(d.call_id, st); steps.push(st); }
       st.name = d.capability || st.name;
-      if (k === "capability.requested") { st.status = "pending"; st.args = d.args_preview; st.digest = d.args_digest; }
-      else if (k === "capability.started") { st.started = true; }
+      if (k === "capability.requested") { st.status = "pending"; st.shape = d.args_shape; st.digest = d.args_digest; if (d.args_preview != null) st.args = d.args_preview; }
+      else if (k === "capability.started") { st.started = true; if (d.args_preview != null) st.args = d.args_preview; }
       else { st.status = k.split(".")[1]; st.d = d; st.t1 = e.ts_ms; }
       continue;
     }
@@ -346,28 +363,31 @@ function renderStep(st) {
       cls = pend ? "pending" : "";
       const state = pend ? "<span class=\"pill warn\">thinking</span>" : st.status === "aborted" ? "<span class=\"pill bad\">aborted</span>" : "<span class=\"pill ok\">settled</span>";
       body = "<div class=\"card\">" + hdr("Model call: " + esc(st.model), st, " " + state) +
-        (st.status === "settled" ? kv([["tokens", i + " in / " + o + " out"], ["cost", usd(d.cost_usd)], ["latency", esc(d.latency_ms) + " ms"]]) : "") +
-        (st.status === "aborted" ? kv([["reason", esc(d.reason)], ["charged", usd(d.charged_usd)]]) : "") +
+        (st.status === "settled" ? kv([["tokens", i + " in / " + o + " out" + (d.usage && d.usage.cached_input_tokens ? " (" + d.usage.cached_input_tokens + " cached)" : "")], ["cost", usd(d.cost_usd)], ["latency", esc(d.latency_ms) + " ms"], d.usage_reported === false ? ["usage", "estimated, not reported"] : null]) : "") +
+        (st.status === "aborted" ? kv([["reason", esc(d.reason)], ["charged (reservation kept)", "<span class=\"bad\">" + usd(d.charged_usd) + "</span>"]]) : "") +
         (pend ? kv([["reserved", usd(st.reserved)]]) : "") +
         (dtext(d.decision) ? "<div class=\"decision\" style=\"--c:" + c + "\">Chose: " + esc(dtext(d.decision)) + "</div>" : "") + "</div>";
       break; }
     case "capability": {
       const s = st.status, pend = s === "pending";
       cls = pend ? "pending" : "";
-      const args = st.args ? "<div class=\"args\">" + esc(clip(typeof st.args === "string" ? st.args : JSON.stringify(st.args), 320)) + "</div>" : "";
-      const rc = d.receipt || {}, det = rc.detail || {};
-      const dets = Object.keys(det).slice(0, 5).map(x => [x, esc(clip(det[x], 60))]);
+      const hasArgs = st.args && !(typeof st.args === "object" && !Object.keys(st.args).length);
+      const args = hasArgs ? "<div class=\"args\">" + esc(clip(argsText(st.args), 360)) + "</div>"
+        : (st.shape && Object.keys(st.shape).length ? "<div class=\"args\">arguments (shape only): " + esc(shapeText(st.shape)) + "</div>" : "");
+      const rc = d.receipt || {}, det = rc.detail || {}, ref = rc.external_ref;
+      const dets = Object.keys(det).filter(x => x !== "path" && x !== "sha256" && x !== "reconciled").slice(0, 5).map(x => [x, esc(clip(det[x], 60))]);
+      const money = (ref || det.path) ? "<div class=\"money\">" + (ref && /^[0-9a-f]{7,40}$/.test(ref) ? "committed <b class=\"mono\">" + esc(ref.slice(0, 12)) + "</b>" : ref ? "ref <b class=\"mono\">" + esc(clip(ref, 80)) + "</b>" : "") + (det.path ? (ref ? " &rarr; " : "wrote ") + "<b class=\"mono\">" + esc(det.path) + "</b>" : "") + (det.bytes != null ? " <span class=\"dim\">(" + esc(det.bytes) + " bytes)</span>" : "") + "</div>" : "";
       if (s === "denied") {
         body = "<div class=\"card denied\">" + hdr("Denied: " + esc(st.name), st, " <span class=\"pill bad\">guardrail</span>") +
-          "<div class=\"rule\">" + esc(d.rule) + "</div><div class=\"reason\">" + esc(d.reason) + "</div>" + args + "</div>";
+          "<div class=\"rule\">" + esc(d.rule || det.rule) + "</div><div class=\"reason\">" + esc(d.reason) + "</div>" + args + "</div>";
       } else if (s === "cancelled") {
         body = "<div class=\"card cancelled\">" + hdr("Cancelled: " + esc(st.name), st, " <span class=\"pill warn\">kill switch</span>") +
           kv([["was", esc(d.phase || "pending")]]) + args + "</div>";
       } else if (s === "failed") {
-        body = "<div class=\"card failedc\">" + hdr("Tool call: " + esc(st.name), st, " <span class=\"pill bad\">failed</span>") + "<p class=\"bad\">" + esc(d.error) + "</p>" + args + "</div>";
+        body = "<div class=\"card failedc\">" + hdr("Tool call: " + esc(st.name), st, " <span class=\"pill bad\">failed</span>") + "<p class=\"bad\">" + esc(d.error) + "</p>" + args + money + "</div>";
       } else {
         const pill = pend ? "<span class=\"pill warn\">" + (st.started ? "running" : "requested") + "</span>" : "<span class=\"pill ok\">completed</span>";
-        body = "<div class=\"card\">" + hdr("Tool call: " + esc(st.name), st, " " + pill) + args + (dets.length ? kv(dets) : "") + "</div>";
+        body = "<div class=\"card\">" + hdr("Tool call: " + esc(st.name), st, " " + pill) + args + money + (dets.length ? kv(dets) : "") + "</div>";
       }
       break; }
     case "mission.checkpointed":
@@ -390,21 +410,21 @@ function renderStep(st) {
     case "mission.claimed": body = "<div class=\"card\">" + hdr("Attempt " + esc(ed.attempt) + " claimed", st) + "</div>"; break;
     case "session.issued": { const s = sget(e.session_id);
       body = "<div class=\"presence\" style=\"--c:" + c + "\"><span class=\"orb\" style=\"--c:" + c + ";width:14px;height:14px\"></span><span><b>" + esc(ed.runtime) + "</b> arrives <span class=\"dim\">model " + esc(ed.model) + ", session " + esc(short(e.session_id)) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break; }
-    case "session.attested": body = "<div class=\"card\">" + hdr("Tool list attested", st) + "<div class=\"kv mono\">" + arr(ed.tool_names).map(esc).join(", ") + "</div></div>"; break;
+    case "session.attested": body = "<details class=\"card quiet\"><summary>attested: " + arr(ed.tool_names).length + " habitat tools <span class=\"dim\">&middot; " + tstr(st.ts) + " &middot; " + sessLabel(st.sid) + "</span></summary><div class=\"kv mono\">" + arr(ed.tool_names).map(esc).join(", ") + "</div></details>"; break;
     case "session.rejected": body = "<div class=\"card denied\">" + hdr("Session rejected", st, " <span class=\"pill bad\">attestation</span>") + "<div class=\"reason\">" + esc(ed.reason) + "</div><div class=\"kv mono\">foreign tools: " + esc(arr(ed.foreign_tools).join(", ")) + "</div></div>"; break;
     case "session.revoked": body = "<div class=\"presence\" style=\"--c:var(--deny)\"><span><b>" + sessLabel(e.session_id) + "</b> revoked <span class=\"dim\">" + esc(ed.reason) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break;
     case "session.exited": body = "<div class=\"presence\" style=\"--c:" + c + "\"><span><b>" + sessLabel(e.session_id) + "</b> leaves <span class=\"dim\">exit code " + esc(ed.exit_code) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break;
     case "inference.refused": body = "<div class=\"card denied\">" + hdr("Model call refused", st, " <span class=\"pill bad\">guardrail</span>") + "<div class=\"rule\">" + esc(ed.rule) + "</div><div class=\"reason\">" + esc(ed.reason) + "</div></div>"; break;
     case "budget.exhausted": body = "<div class=\"card cancelled\">" + hdr("Budget exhausted", st) + kv([["scope", esc(ed.scope)], ["spent", usd(ed.spent_usd)], ["ceiling", usd(ed.ceiling_usd)]]) + "</div>"; break;
     case "kill.triggered": body = "<div class=\"final bad\">KILL SWITCH ENGAGED <span class=\"dim\" style=\"font-size:16px\">" + esc(ed.reason) + " &middot; " + tstr(st.ts) + "</span></div>"; cls = "ground"; break;
-    case "kill.completed": body = "<div class=\"card denied\">" + hdr("Kill complete", st) + kv([["sessions revoked", arr(ed.sessions_revoked).length], ["calls cancelled", esc(arr(ed.calls_cancelled).map(callName).join(", ") || "none")], ["processes terminated", arr(ed.processes_terminated).length]]) + "</div>"; cls = "ground"; break;
+    case "kill.completed": body = "<div class=\"card denied\">" + hdr("Kill complete", st) + kv([["sessions revoked", arr(ed.sessions_revoked).length], ["calls cancelled", esc(arr(ed.calls_cancelled).map(callName).join(", ") || "none")], ["processes terminated", arr(ed.processes_terminated).length], ed.duration_ms != null ? ["took", esc(ed.duration_ms) + " ms"] : null]) + "</div>"; cls = "ground"; break;
     case "kill.reset": body = "<div class=\"handover\">Kill switch reset. New inhabitants may be summoned.</div>"; cls = "ground"; break;
-    case "habitat.note": body = "<div class=\"card\"><span class=\"dim\">" + tstr(st.ts) + "</span> " + esc(ed.message) + "</div>"; cls = "ground"; break;
+    case "habitat.note": body = "<div class=\"note-q\">" + tstr(st.ts) + " &middot; " + esc(ed.message) + (ed.exit_code != null ? " (exit " + esc(ed.exit_code) + ")" : "") + (ed.output_tail ? "<div class=\"mono\">" + esc(clip(String(ed.output_tail).trim(), 240)) + "</div>" : "") + "</div>"; cls = "ground"; break;
     default: body = "<div class=\"card\">" + hdr(esc(e.kind), st) + "<div class=\"args\">" + esc(clip(JSON.stringify(ed), 300)) + "</div></div>";
   }
   return {cls, html: body, c};
 }
-const callName = x => typeof x === "string" ? x : (x && (x.name || x.call_id)) || "?";
+const callName = x => typeof x === "string" ? x : x ? ((x.kind === "inference" ? "model call " : "") + (x.name || x.call_id) + (x.phase ? " (" + x.phase + ")" : "")) : "?";
 
 /* ---------- rendering ---------- */
 function render() {
@@ -413,7 +433,7 @@ function render() {
   if (!$("#view-tl").hidden) renderTimeline(); else renderAudit();
 }
 function renderHeader() {
-  $("#provider").textContent = [ST.provider, ST.model].filter(Boolean).join(" / ") + (ST.vault ? "  |  vault " + ST.vault : "");
+  $("#provider").textContent = [ST.provider, ST.model].filter(Boolean).join(" / ") + (ST.web ? "  |  web: " + ST.web : "") + (ST.vault ? "  |  vault " + ST.vault : "") + (ST.prices_source ? "  |  prices: " + String(ST.prices_source).split(" (")[0] : "");
   const ceil = Number((ST.spend || {}).ceiling_usd) || 0, led = S.cost, st = (ST.spend || {}).spent_usd;
   const shown = ST.mode === "replay" ? led : Math.max(led, Number(st) || 0);
   $("#spent").textContent = usd(shown); $("#ceiling").textContent = ceil ? usd(ceil) : "no ceiling reported";
@@ -425,7 +445,7 @@ function renderHeader() {
     r.className = "recon" + (diff > 0.0001 ? " bad" : "");
     r.textContent = diff > 0.0001 ? "Ledger shows " + usd(led) + ", spend ledger says " + usd(st) + ". Differs by " + usd(diff) + "." : "Ledger and spend ledger agree.";
   } else r.textContent = "From inference.settled events in the ledger.";
-  const eng = S.kill.engaged || (ST.kill && ST.kill.engaged);
+  const eng = ST.mode === "replay" ? S.kill.engaged : (S.kill.engaged && !S.kill.wasReset) || (ST.kill && ST.kill.engaged);
   document.body.classList.toggle("engaged", !!eng);
   const kb = $("#kill");
   kb.innerHTML = eng ? "ENGAGED<small>Kill switch is on. Nothing can start.</small>" : "KILL<small>Stop every inhabitant now</small>";
@@ -434,7 +454,7 @@ function renderHeader() {
 }
 function renderBanners() {
   const b = $("#banners"), items = (ST.labels || []).map(l => "<span>" + esc(l) + "</span>");
-  if (ST.mode === "replay") items.unshift("<span class=\"replay\">REPLAY OF A RECORDED RUN</span>");
+  if (ST.mode === "replay" && !(ST.labels || []).some(l => /^REPLAY/i.test(l))) items.unshift("<span class=\"replay\">REPLAY OF A RECORDED RUN</span>");
   if (ST.mode === "offline-demo") items.unshift("<span>OFFLINE DEMO</span>");
   const h = items.join(""); if (b.innerHTML !== h) b.innerHTML = h;
 }
@@ -487,10 +507,10 @@ function renderKill() {
   p.hidden = false;
   const r = KILLRESP || {}, dd = kd ? kd.data : {};
   const revoked = arr(r.sessions_revoked || dd.sessions_revoked), calls = arr(r.calls_cancelled || dd.calls_cancelled), procs = arr(r.processes_terminated || dd.processes_terminated);
-  const released = arr(r.missions_released).length ? arr(r.missions_released) : S.events.filter(e => e.kind === "mission.released" && kt && e.seq > kt.seq && e.seq < (kd ? kd.seq + 1 : Infinity)).map(e => e.mission_id);
-  const ms = r.duration_ms != null ? r.duration_ms : (kd && kt ? kd.ts_ms - kt.ts_ms : null);
-  p.innerHTML = "<div id=\"killreport\"><h2>" + (kd || KILLRESP ? "ENGAGED" : "Kill in progress") + "</h2><dl>" +
-    "<dt>Reason</dt><dd>" + esc(r.reason || (kt && kt.data.reason) || "") + "</dd>" +
+  const released = arr(r.missions_released).length ? arr(r.missions_released) : arr(dd.missions_released).length ? arr(dd.missions_released) : S.events.filter(e => e.kind === "mission.released" && kt && e.seq > kt.seq && e.seq < (kd ? kd.seq + 1 : Infinity)).map(e => e.mission_id);
+  const ms = r.duration_ms != null ? r.duration_ms : dd.duration_ms != null ? dd.duration_ms : (kd && kt ? kd.ts_ms - kt.ts_ms : null);
+  p.innerHTML = "<div id=\"killreport\"><h2>" + (S.kill.wasReset && !S.kill.engaged ? "Last kill (switch reset)" : kd || KILLRESP ? "ENGAGED" : "Kill in progress") + "</h2><dl>" +
+    "<dt>Reason</dt><dd>" + esc(r.reason || dd.reason || (kt && kt.data.reason) || "") + "</dd>" +
     "<dt>Sessions revoked</dt><dd>" + revoked.length + (revoked.length ? " (" + esc(revoked.map(x => short(x)).join(", ")) + ")" : "") + "</dd>" +
     "<dt>Calls cancelled</dt><dd>" + calls.length + (calls.length ? ": " + esc(calls.map(callName).join(", ")) : "") + "</dd>" +
     "<dt>Processes terminated</dt><dd>" + procs.length + (procs.length ? " (pid " + esc(procs.join(", ")) + ")" : "") + "</dd>" +
@@ -552,7 +572,7 @@ $("#kill").onclick = async () => {
 };
 document.addEventListener("click", async ev => {
   if (ev.target.id !== "reset") return;
-  await fetch("/api/kill/reset", {method: "POST"}); S.kill = {engaged: false, trig: null, done: null}; KILLRESP = null; await pollState(); dirty = true;
+  await fetch("/api/kill/reset", {method: "POST"}); S.kill.engaged = false; S.kill.wasReset = true; await pollState(); dirty = true;
 });
 
 /* ---------- live: SSE + state polling ---------- */
