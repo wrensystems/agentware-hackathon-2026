@@ -63,6 +63,10 @@ from .contracts import (
 from .store import Database
 
 
+# Per-mission ceilings on calls that reach third parties (a bound on the egress channel, not a quality setting).
+WEB_CALL_LIMITS = {"web_search": 8, "web_fetch": 12}
+
+
 class Refused(HabitatError):
     """An inhabitant-facing refusal or failure. The message is safe to show the model."""
 
@@ -132,6 +136,7 @@ class Habitat:
             # Provenance is fixed now, from the habitat's own reading of the source — before any inhabitant exists.
             self.facts.add_urls(mission.id, list(obs.links), origin="observation")
             self.facts.add_protected(mission.id, self.observations.quarantined_texts(obs.id), origin="quarantine")
+            self.facts.note_source(mission.id, obs.visible_text)
             out.append(mission)
         return out
 
@@ -160,6 +165,19 @@ class Habitat:
                                      "needs_owner": decision.needs_owner, "receipt": receipt.model_dump(mode="json")})
             hint = " The owner could approve this; raise a task if it matters." if decision.needs_owner else ""
             raise Refused(f"Refused by habitat policy [{decision.rule}]: {decision.reason}{hint}")
+
+        # Web egress is a channel to third parties. Whatever the content rules allow, its volume is bounded.
+        if tool in WEB_CALL_LIMITS:
+            used = sum(1 for e in self.ledger.read(mission_id=mission.id, kinds=[K.CAPABILITY_STARTED])
+                       if e.data.get("capability") == tool)
+            if used >= WEB_CALL_LIMITS[tool]:
+                receipt = self._receipt(mission, session, tool, idem, args_digest, "denied", detail={"rule": "budget.web_calls"})
+                self.ledger.append(K.CAPABILITY_DENIED, mission_id=mission.id, session_id=session.id, actor="habitat",
+                                   data={**base, "rule": "budget.web_calls", "needs_owner": False,
+                                         "reason": f"This mission has used its {WEB_CALL_LIMITS[tool]} {tool} calls.",
+                                         "receipt": receipt.model_dump(mode="json")})
+                raise Refused(f"Refused by habitat policy [budget.web_calls]: this mission has used its "
+                              f"{WEB_CALL_LIMITS[tool]} {tool} calls. Work with what you have.")
 
         try:
             self.missions.renew(mission.id, session.id, lease_seconds=self.settings.lease_seconds)

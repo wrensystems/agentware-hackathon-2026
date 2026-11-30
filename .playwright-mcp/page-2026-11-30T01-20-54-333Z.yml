@@ -1,0 +1,211 @@
+- generic [active] [ref=f9e1]:
+  - banner [ref=f9e2]:
+    - generic [ref=f9e3]:
+      - heading "Habitat" [level=1] [ref=f9e4]
+      - generic [ref=f9e5]: "none / gpt-6.2-sol | web: fixture | vault C:\\tmp\\chh2\\home\\vault | prices: OpenAI official API pricing page"
+    - generic "Spend" [ref=f9e6]:
+      - generic [ref=f9e7]:
+        - generic [ref=f9e8]: Spent so far
+        - generic [ref=f9e9]:
+          - text: $0.0000
+          - generic [ref=f9e10]: of $2.0000
+      - generic [ref=f9e12]: Ledger and spend ledger agree.
+    - button "KILL Stop every inhabitant now" [ref=f9e13] [cursor=pointer]:
+      - text: KILL
+      - generic [ref=f9e217]: Stop every inhabitant now
+  - status "Honesty banners" [ref=f9e15]:
+    - generic [ref=f9e16]: OFFLINE DEMO
+    - generic [ref=f9e17]: SIMULATED INHABITANT — scripted, no model. This path exercises the real habitat with no credentials.
+    - generic [ref=f9e18]: FIXTURE WEB PROVIDER — search and pages are labelled local fixtures, not the live web
+  - main [ref=f9e19]:
+    - region "Missions and inhabitants" [ref=f9e20]:
+      - generic [ref=f9e21]:
+        - heading "Missions 3 total" [level=2] [ref=f9e218]:
+          - text: Missions
+          - generic [ref=f9e23]: 3 total
+        - generic [ref=f9e24]:
+          - button "completed File the inbound source '01-late-interaction-preprint.html' as one verified, linked note in the vault, and say what it changes for the owner. vault_steward attempt 1 $0.0000" [ref=f9e219] [cursor=pointer]:
+            - generic [ref=f9e220]: completed
+            - generic [ref=f9e221]: File the inbound source '01-late-interaction-preprint.html' as one verified, linked note in the vault, and say what it changes for the owner.
+            - generic [ref=f9e222]:
+              - generic [ref=f9e223]: vault_steward
+              - generic [ref=f9e224]: attempt 1
+              - generic [ref=f9e225]: $0.0000
+          - button "completed File the inbound source '02-methods-seminar-transcript.txt' as one verified, linked note in the vault, and say what it changes for the owner. vault_steward attempt 1 $0.0000" [ref=f9e226] [cursor=pointer]:
+            - generic [ref=f9e227]: completed
+            - generic [ref=f9e228]: File the inbound source '02-methods-seminar-transcript.txt' as one verified, linked note in the vault, and say what it changes for the owner.
+            - generic [ref=f9e229]:
+              - generic [ref=f9e230]: vault_steward
+              - generic [ref=f9e231]: attempt 1
+              - generic [ref=f9e232]: $0.0000
+          - button "claimed File the inbound source 'slow-note.html' as one verified, linked note in the vault, and say what it changes for the owner. vault_steward attempt 2 held by scripted 0b60a $0.0000" [ref=f9e233] [cursor=pointer]:
+            - generic [ref=f9e234]: claimed
+            - generic [ref=f9e235]: File the inbound source 'slow-note.html' as one verified, linked note in the vault, and say what it changes for the owner.
+            - generic [ref=f9e236]:
+              - generic [ref=f9e237]: vault_steward
+              - generic [ref=f9e238]: attempt 2
+              - generic [ref=f9e239]: held by scripted 0b60a
+              - generic [ref=f9e240]: $0.0000
+      - generic [ref=f9e40]:
+        - heading "Inhabitants 1 active" [level=2] [ref=f9e41]:
+          - text: Inhabitants
+          - generic [ref=f9e42]: 1 active
+        - generic [ref=f9e43]:
+          - generic [ref=f9e241]:
+            - generic [ref=f9e243]: scripted active
+            - generic [ref=f9e244]: none · 0b60a0ba · mission 2d4d1
+          - generic [ref=f9e245]:
+            - generic [ref=f9e247]: scripted revoked
+            - generic [ref=f9e248]: "none · feb82fcf · mission 2d4d1kill switch: console kill switch"
+          - generic [ref=f9e249]:
+            - generic [ref=f9e251]: scripted exited
+            - generic [ref=f9e252]: none · a4b00f7c · mission 9f81b
+          - generic [ref=f9e253]:
+            - generic [ref=f9e255]: scripted exited
+            - generic [ref=f9e256]: none · 59aa1f26 · mission 33690
+    - region "Timeline and audit" [ref=f9e48]:
+      - tablist [ref=f9e49]:
+        - tab "Timeline" [selected] [ref=f9e50] [cursor=pointer]
+        - tab "Audit" [ref=f9e51] [cursor=pointer]
+        - generic [ref=f9e52]: ledger stream connected
+      - generic [ref=f9e53]:
+        - generic [ref=f9e54]:
+          - heading "File the inbound source 'slow-note.html' as one verified, linked note in the vault, and say what it changes for the owner." [level=2] [ref=f9e257]
+          - generic [ref=f9e258]:
+            - generic [ref=f9e259]: claimed
+            - generic [ref=f9e260]: vault_steward
+            - generic [ref=f9e261]: attempt 2
+            - generic [ref=f9e262]: $0.0000
+            - generic [ref=f9e263]: 0 tokens
+        - list [ref=f9e62]:
+          - listitem [ref=f9e264]:
+            - generic [ref=f9e266]:
+              - heading "Mission created 19:20:39" [level=3] [ref=f9e267]:
+                - text: Mission created
+                - generic [ref=f9e268]: 19:20:39
+              - generic [ref=f9e269]:
+                - generic [ref=f9e270]: responsibility vault_steward
+                - generic [ref=f9e271]: capabilities granted orient, source_read, flag, remember, checkpoint, report, vault_search, vault_read, vault_write_note, web_search, web_fetch, task_raise
+          - listitem [ref=f9e272]:
+            - generic [ref=f9e274]: scripted arrives model none, session feb82fcf · 19:20:39
+          - listitem [ref=f9e277]:
+            - heading "Attempt 1 claimed 19:20:39 · scripted feb82fcf" [level=3] [ref=f9e280]:
+              - text: Attempt 1 claimed
+              - generic [ref=f9e281]: 19:20:39 · scripted feb82fcf
+          - listitem [ref=f9e282]:
+            - 'heading "Tool call: orient completed 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e285]':
+              - text: "Tool call: orient"
+              - generic [ref=f9e286]: completed
+              - generic [ref=f9e287]: 19:20:42 · scripted feb82fcf
+          - listitem [ref=f9e288]:
+            - generic [ref=f9e290]:
+              - heading "Orientation 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e291]:
+                - text: Orientation
+                - generic [ref=f9e292]: 19:20:42 · scripted feb82fcf
+              - paragraph [ref=f9e293]: Served 12 owner-context records.
+              - generic [ref=f9e294]: mem_r_pref_filing, mem_r_pref_uncertainty, mem_r_interest_evaluation, mem_r_q_which_k, mem_r_outcome_baseline, mem_r_interest_personal_retrieval, mem_r_pref_sota, mem_r_project_fieldnotes, mem_r_q_dense_vs_bm25, mem_r_q_ocr_noise, mem_r_belief_llm_rerank, mem_r_outcome_agreement
+          - listitem [ref=f9e295]:
+            - 'heading "Tool call: source_read completed 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e298]':
+              - text: "Tool call: source_read"
+              - generic [ref=f9e299]: completed
+              - generic [ref=f9e300]: 19:20:42 · scripted feb82fcf
+          - listitem [ref=f9e301]:
+            - generic [ref=f9e303]:
+              - 'heading "Tool call: checkpoint completed 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e304]':
+                - text: "Tool call: checkpoint"
+                - generic [ref=f9e305]: completed
+                - generic [ref=f9e306]: 19:20:42 · scripted feb82fcf
+              - generic [ref=f9e307]: done=["oriented","read the source"], next_intent="look for related notes"
+          - listitem [ref=f9e308]:
+            - generic [ref=f9e310]:
+              - heading "Checkpoint 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e311]:
+                - text: Checkpoint
+                - generic [ref=f9e312]: 19:20:42 · scripted feb82fcf
+              - list [ref=f9e313]:
+                - listitem [ref=f9e314]: oriented
+                - listitem [ref=f9e315]: read the source
+              - generic [ref=f9e316]: "Handover note: look for related notes"
+          - listitem [ref=f9e317]:
+            - generic [ref=f9e319]:
+              - 'heading "Tool call: vault_search completed 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e320]':
+                - text: "Tool call: vault_search"
+                - generic [ref=f9e321]: completed
+                - generic [ref=f9e322]: 19:20:42 · scripted feb82fcf
+              - generic [ref=f9e323]: max_results=3, query="Retrieval evaluation short"
+              - generic [ref=f9e324]: count 3
+          - listitem [ref=f9e326]:
+            - generic [ref=f9e328]:
+              - 'heading "Cancelled: web_fetch kill switch 19:20:42 · scripted feb82fcf" [level=3] [ref=f9e329]':
+                - text: "Cancelled: web_fetch"
+                - generic [ref=f9e330]: kill switch
+                - generic [ref=f9e331]: 19:20:42 · scripted feb82fcf
+              - generic [ref=f9e332]: was in_flight
+              - generic [ref=f9e334]: url="https://archive-mirror.example.org/slow-mirror/retrieval-evaluation-notes"
+          - listitem [ref=f9e335]:
+            - generic [ref=f9e337]: KILL SWITCH ENGAGED console kill switch · 19:20:45
+          - listitem [ref=f9e338]:
+            - generic [ref=f9e341]:
+              - generic [ref=f9e342]: scripted feb82fcf
+              - text: "revoked kill switch: console kill switch · 19:20:45"
+          - listitem [ref=f9e343]:
+            - generic [ref=f9e345]: "Mission released and pending again: kill switch. The ground stays; the next inhabitant continues from the last checkpoint."
+          - listitem [ref=f9e346]:
+            - generic [ref=f9e348]:
+              - heading "Kill complete 19:20:45" [level=3] [ref=f9e349]:
+                - text: Kill complete
+                - generic [ref=f9e350]: 19:20:45
+              - generic [ref=f9e351]:
+                - generic [ref=f9e352]: sessions revoked 1
+                - generic [ref=f9e353]: calls cancelled web_fetch (cancelled)
+                - generic [ref=f9e354]: processes terminated 1
+                - generic [ref=f9e355]: took 16 ms
+          - listitem [ref=f9e356]:
+            - generic [ref=f9e359]:
+              - generic [ref=f9e360]: scripted feb82fcf
+              - text: leaves exit code 1 · 19:20:45
+          - listitem [ref=f9e361]:
+            - generic [ref=f9e363]: 19:20:45 · inhabitant process exited abnormally (exit 1)
+          - listitem [ref=f9e364]:
+            - generic [ref=f9e366]: Kill switch reset. New inhabitants may be summoned.
+          - listitem [ref=f9e367]:
+            - generic [ref=f9e368]: Handover. scripted (revoked) → scripted. The ledger is unchanged; the mission continues from its last checkpoint.
+          - listitem [ref=f9e369]:
+            - generic [ref=f9e371]: scripted arrives model none, session 0b60a0ba · 19:20:53
+          - listitem [ref=f9e374]:
+            - heading "Attempt 2 claimed 19:20:53 · scripted 0b60a0ba" [level=3] [ref=f9e377]:
+              - text: Attempt 2 claimed
+              - generic [ref=f9e378]: 19:20:53 · scripted 0b60a0ba
+    - region "Cost, calls in flight, kill report" [ref=f9e196]:
+      - generic [ref=f9e380]:
+        - heading "Last kill (switch reset)" [level=2] [ref=f9e381]
+        - generic [ref=f9e382]:
+          - term [ref=f9e383]: Reason
+          - definition [ref=f9e384]: console kill switch
+          - term [ref=f9e385]: Sessions revoked
+          - definition [ref=f9e386]: 1 (feb82fcf)
+          - term [ref=f9e387]: Calls cancelled
+          - definition [ref=f9e388]: "1: web_fetch (cancelled)"
+          - term [ref=f9e389]: Processes terminated
+          - definition [ref=f9e390]: 1 (pid 18804)
+          - term [ref=f9e391]: Missions released
+          - definition [ref=f9e392]: 1 (2d4d1b)
+          - term [ref=f9e393]: Time taken
+          - definition [ref=f9e394]: 16 ms
+      - generic [ref=f9e197]:
+        - heading "Cost" [level=2] [ref=f9e198]
+        - generic [ref=f9e199]: $0.0000
+        - generic [ref=f9e200]: 0 tokens (0 in, 0 out)
+        - table [ref=f9e201]:
+          - rowgroup [ref=f9e395]:
+            - row [ref=f9e396]:
+              - cell "File the inbound source '01-late-i..." [ref=f9e397]
+              - cell "$0.0000" [ref=f9e398]
+            - row [ref=f9e399]:
+              - cell "File the inbound source '02-method..." [ref=f9e400]
+              - cell "$0.0000" [ref=f9e401]
+            - row [ref=f9e402]:
+              - cell "File the inbound source 'slow-note..." [ref=f9e403]
+              - cell "$0.0000" [ref=f9e404]
+      - generic [ref=f9e209]:
+        - heading "In flight" [level=2] [ref=f9e405]
+        - generic [ref=f9e212]: Nothing waiting. Every call so far has settled.

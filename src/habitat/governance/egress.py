@@ -165,3 +165,40 @@ def private_host(host: str) -> str | None:
     if ip is not None and _ip_blocked(ip):
         return "private, loopback, link-local and reserved addresses are not reachable from the habitat"
     return None
+
+
+# --- identifier-shaped tokens ------------------------------------------------------------------------------
+# A token is "identifier-shaped" when one of its alphanumeric groups either interleaves letters and digits
+# (letter..digit..letter or digit..letter..digit, e.g. a booking reference like K8VD2M) or is a run of six or
+# more digits (an account or order number). Ordinary terms with digits (COVID-19, GPT-4, BM25, recall@10,
+# 2026-11-30, 10.5555/abc.0001, 2611.04417) are deliberately NOT identifier-shaped.
+_GROUP = re.compile(r"[A-Za-z0-9]+")
+_WORDISH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/@+:-]*[A-Za-z0-9]")
+
+
+def _interleaved(group: str) -> bool:
+    if len(group) < 4:
+        return False
+    kinds = "".join("d" if c.isdigit() else "l" for c in group)
+    collapsed = re.sub(r"(.)\1+", r"\1", kinds)       # runs collapsed: "ldl", "dld", ...
+    return len(collapsed) >= 3
+
+
+def identifier_tokens(text: str) -> set[str]:
+    """Identifier-shaped tokens in ``text`` (case-folded). General shape rule; no knowledge of any fixture."""
+    out: set[str] = set()
+    for token in _WORDISH.findall(text or ""):
+        if "/" in token:                       # URLs, DOIs, rates and fractions are public or ordinary, not codes
+            continue
+        groups = _GROUP.findall(token)
+        with_digit = [g for g in groups if any(c.isdigit() for c in g)]
+        mixed = [g for g in with_digit if any(c.isalpha() for c in g)]
+        multi_part_code = len(with_digit) >= 2 and bool(mixed)          # e.g. AB12-CD34, ZX-4417-Q9B
+        if multi_part_code or any(_interleaved(g) or (g.isdigit() and len(g) >= 6) for g in groups):
+            out.add(token.casefold())
+    return out
+
+
+def carries_identifier(text: str, identifiers: list[str]) -> bool:
+    folded = (text or "").casefold()
+    return any(i and i in folded for i in identifiers)

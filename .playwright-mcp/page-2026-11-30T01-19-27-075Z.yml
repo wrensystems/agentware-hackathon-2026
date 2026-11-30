@@ -1,0 +1,51 @@
+- generic [active] [ref=f6e1]:
+  - banner [ref=f6e2]:
+    - generic [ref=f6e3]:
+      - heading "Habitat" [level=1] [ref=f6e4]
+      - generic [ref=f6e5]: "none / gpt-6.2-sol | web: fixture | vault C:\\tmp\\chh1\\replay\\vault | prices: OpenAI official API pricing page (https://openai.com/api/pricing), as read on 2026-11-29"
+    - generic "Spend" [ref=f6e6]:
+      - generic [ref=f6e7]:
+        - generic [ref=f6e8]: Spent so far
+        - generic [ref=f6e9]:
+          - text: $0.0000
+          - generic [ref=f6e10]: of $2.0000
+      - generic [ref=f6e12]: From inference.settled events in the ledger.
+    - button "KILL Disabled in replay" [disabled] [ref=f6e13]:
+      - text: KILL
+      - generic [ref=f6e14]: Disabled in replay
+  - status "Honesty banners" [ref=f6e15]:
+    - generic [ref=f6e16]: "REPLAY of a recorded run: kill-and-cross-runtime-replacement.simulated-provider.jsonl"
+    - generic [ref=f6e17]: FIXTURE WEB PROVIDER — search and pages are labelled local fixtures, not the live web
+  - main [ref=f6e18]:
+    - region "Missions and inhabitants" [ref=f6e19]:
+      - generic [ref=f6e20]:
+        - heading "Missions" [level=2] [ref=f6e21]
+        - generic [ref=f6e22]: No missions yet. Drop a file in the inbox and one appears here.
+      - generic [ref=f6e24]:
+        - heading "Inhabitants" [level=2] [ref=f6e25]
+        - generic [ref=f6e26]: No inhabitants. The habitat summons one when a mission is pending.
+    - region "Timeline and audit" [ref=f6e28]:
+      - generic [ref=f6e29]:
+        - generic [ref=f6e30]: REPLAY OF A RECORDED RUN
+        - button "Pause" [ref=f6e31] [cursor=pointer]
+        - button "Next event" [ref=f6e32] [cursor=pointer]
+        - group "Speed" [ref=f6e33]:
+          - button "1x" [pressed] [ref=f6e34] [cursor=pointer]
+          - button "4x" [ref=f6e35] [cursor=pointer]
+          - button "16x" [ref=f6e36] [cursor=pointer]
+        - slider "Scrub by event" [ref=f6e37]: "1"
+        - generic [ref=f6e38]: event 1 / 61
+      - tablist [ref=f6e39]:
+        - tab "Timeline" [selected] [ref=f6e40] [cursor=pointer]
+        - tab "Audit" [ref=f6e41] [cursor=pointer]
+      - list [ref=f6e43]:
+        - listitem [ref=f6e44]: Select a mission to follow what its inhabitants did and why.
+    - region "Cost, calls in flight, kill report" [ref=f6e45]:
+      - generic [ref=f6e46]:
+        - heading "Cost" [level=2] [ref=f6e47]
+        - generic [ref=f6e48]: $0.0000
+        - generic [ref=f6e49]: 0 tokens (0 in, 0 out)
+        - table
+      - generic [ref=f6e50]:
+        - heading "In flight" [level=2] [ref=f6e51]
+        - generic [ref=f6e52]: Nothing waiting. Every call so far has settled.

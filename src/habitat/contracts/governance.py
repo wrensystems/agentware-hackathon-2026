@@ -86,6 +86,14 @@ class MissionFacts(Protocol):
 
     def protected(self, mission_id: str) -> list[str]: ...
 
+    def note_source(self, mission_id: str, text: str) -> None:
+        """Record the source's visible text so that identifier-like tokens copied verbatim from it (reference
+        and booking codes, account and order numbers) can be kept out of *web egress*. They may still be written
+        into the owner's own notes; they are simply not sent to third-party search."""
+        ...
+
+    def identifiers(self, mission_id: str) -> list[str]: ...
+
 
 @runtime_checkable
 class Policy(Protocol):
