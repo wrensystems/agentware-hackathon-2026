@@ -209,7 +209,7 @@ In the interface at `/`:
   context until you accept it. Memory -> Connections shows relationships with the records they cite as evidence.
 - **Tell it things, or bring in a file** (Life). Ingestion is deterministic and model-free.
 - **Watch it act on the calendar, tasks and the simulated home** (World). Every change says who made it.
-- **Approve or refuse a request** (an approval card in Conversation; also in Activity). A request refused with
+- **Approve or refuse a request** (an approval card in Today and Conversation; also in Activity). A request refused with
   "needs the owner" is shown in plain language with the reason, and the exact request on demand. On approval the
   habitat re-checks policy against current state and, if it still holds, carries out that exact request, once.
 - **See it speak first** (Today, Conversation notices): a morning briefing, wellbeing check-ins and reflections,
