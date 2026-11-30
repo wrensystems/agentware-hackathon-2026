@@ -50,7 +50,10 @@ class Settings:
     # mission limits
     max_turns: int = 40
     mission_seconds: int = 600
-    lease_seconds: int = 120
+    lease_seconds: int = 300
+
+    # inhabitant runtimes, in rotation order: attempt 0 uses the first, a replacement uses the next
+    runtimes: list[str] = field(default_factory=lambda: ["openai-agents", "reference"])
 
     # web
     web_provider: str = "auto"                     # "auto" (keenable -> wikipedia -> arxiv) | "fixture"
@@ -97,7 +100,8 @@ class Settings:
             mission_budget_usd=float(env.get("HABITAT_MISSION_BUDGET_USD", "0.75")),
             max_turns=int(env.get("HABITAT_MAX_TURNS", "40")),
             mission_seconds=int(env.get("HABITAT_MISSION_SECONDS", "600")),
-            lease_seconds=int(env.get("HABITAT_LEASE_SECONDS", "120")),
+            lease_seconds=int(env.get("HABITAT_LEASE_SECONDS", "300")),
+            runtimes=[r.strip() for r in env.get("HABITAT_RUNTIMES", "openai-agents,reference").split(",") if r.strip()],
             web_provider=env.get("HABITAT_WEB_PROVIDER", "auto"),
             keenable_api_key=env.get("KEENABLE_API_KEY") or None,
         )
