@@ -23,7 +23,7 @@ from .config import Settings
 from .conversation import create_conversations
 from .contracts import Budget
 from .console import create_console_routes
-from .gateway import create_gateway_routes, create_spend_ledger, default_prices
+from .gateway import create_gateway_routes, create_spend_ledger, default_prices, describe_provider, resolve_provider
 from .governance import create_governance
 from .inhabitants import Supervisor
 from .kernel import Habitat
@@ -41,6 +41,9 @@ from .web import create_web_provider
 
 
 def build_habitat(settings: Settings, *, mode: str = "live", labels: list[str] | None = None) -> Habitat:
+    if mode == "live":
+        # Fail closed at start on a misconfigured provider. There is no fallback between providers.
+        resolve_provider(settings)
     settings.home.mkdir(parents=True, exist_ok=True)
     settings.inbox_path.mkdir(parents=True, exist_ok=True)
     db = Database(settings.db_path)
@@ -242,6 +245,11 @@ def create_app(habitat: Habitat, *, supervisor: Supervisor | None = None,
         report = await habitat.kill.trigger(reason=reason or "kill switch pressed in the console", actor="owner")
         return report.model_dump(mode="json")
 
+    def state() -> dict[str, Any]:
+        current = habitat.state()
+        current["provider_info"] = describe_provider(habitat.settings)   # never the key or a URL with credentials
+        return current
+
     routes = [
         *create_gateway_routes(settings=habitat.settings, sessions=habitat.sessions, missions=habitat.missions,
                                spend=habitat.spend, prices=habitat.prices, calls=habitat.calls, ledger=habitat.ledger),
@@ -249,7 +257,7 @@ def create_app(habitat: Habitat, *, supervisor: Supervisor | None = None,
         *create_api_routes(habitat),
         *[route for extension in _extensions() if hasattr(extension, "create_routes")
           for route in extension.create_routes(habitat)],
-        *create_console_routes(ledger=habitat.ledger, state=habitat.state, kill=kill,
+        *create_console_routes(ledger=habitat.ledger, state=state, kill=kill,
                                reset=lambda: habitat.kill.reset(actor="owner"), trace=trace),
         Mount("/", app=surface.streamable_http_app()),          # serves /mcp
     ]
