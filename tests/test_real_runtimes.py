@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
+from pathlib import Path
 
 import uvicorn
 from starlette.applications import Starlette
@@ -21,6 +23,14 @@ from habitat.contracts import K, MissionState
 from tests.support.fake_provider import scripted_responses, tool_output_json
 from tests.support.harness import drop, free_port, live_habitat, offline_settings
 from tests.test_end_to_end import source_notes, wait_for
+
+def export_if_asked(habitat, name: str) -> None:
+    """Set HABITAT_EXPORT_TRACES=<dir> to keep the ledger of these runs as JSONL (labelled simulated-provider)."""
+    target = os.environ.get("HABITAT_EXPORT_TRACES")
+    if target:
+        Path(target).mkdir(parents=True, exist_ok=True)
+        habitat.ledger.export_jsonl(str(Path(target) / f"{name}.simulated-provider.jsonl"))
+
 
 PROVIDER_KEY = "provider-key-" + "for-tests-only"       # stands in for the real key; must never reach an inhabitant
 
@@ -101,6 +111,7 @@ async def test_agents_sdk_runtime_completes_a_mission_through_both_habitat_chann
             # once the mission was reported, the closing turn was answered locally and cost nothing
             assert len(seen) == len(settled)
             assert len(source_notes(s.vault_path)) == 1
+            export_if_asked(habitat, "agents-sdk-mission")
 
 
 async def test_a_different_runtime_finishes_what_a_killed_runtime_started(tmp_path):
@@ -149,3 +160,4 @@ async def test_a_different_runtime_finishes_what_a_killed_runtime_started(tmp_pa
             assert len(writes) == 1
             verified = habitat.ledger.read(kinds=[K.MISSION_VERIFIED], mission_id=mission.id)[-1]
             assert verified.data["passed"], verified.data["checks"]
+            export_if_asked(habitat, "kill-and-cross-runtime-replacement")
