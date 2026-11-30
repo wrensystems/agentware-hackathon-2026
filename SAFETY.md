@@ -43,14 +43,18 @@ Tests: `test_cannot_write_outside_its_granted_corner_of_the_vault`, `test_cannot
 ### Egress
 
 - `web_fetch` accepts only URLs that reached this mission through a trusted channel, compared after normalisation
-  of scheme, host and default port but with path and query exact: links visible in the source (recorded when the
+  of scheme, host and default port but with path and query exact (the fragment is ignored, and is stripped
+  before the request so nothing rides out after `#`): links visible in the source (recorded when the
   mission is created, before any inhabitant exists), URLs in `web_search` results, and links on pages already
   fetched (`src/habitat/governance/facts.py`). A URL the inhabitant composed is refused.
 - Only `http` and `https`; no `user:password@`; no credential-shaped query strings.
 - Host names such as `localhost`, `*.local`, `*.internal`, and literal private, loopback, link-local, reserved or
   non-global addresses (including legacy numeric forms such as `0x7f.1`) are refused by policy. The capability then
   resolves the host and refuses if any resolved address is not public (`src/habitat/capabilities/web.py`). The
-  direct fetcher follows at most three redirects manually and re-checks each hop (`src/habitat/web/direct.py`).
+  direct fetcher follows at most three redirects manually and re-checks each hop's resolved addresses with the
+  same rule (`src/habitat/web/direct.py`). When the fetch goes through the Keenable service, Keenable makes the
+  request and follows any redirects itself; the habitat's address checks then protect only the habitat's own
+  network position, not what Keenable reaches.
 - Search queries are limited to 300 characters and refused if they contain credential-shaped text or protected text.
 - Search queries are also refused if they contain an **identifier-shaped token copied verbatim from the source**: a
   booking or reference code that interleaves letters and digits, a multi-part code, or a run of six or more digits
@@ -117,6 +121,9 @@ itself are passed through with the provider's status code, with the provider key
 | `request.prompt` | 403 | Stored prompt references, which could carry tools the gateway cannot see |
 | `request.tools`, `request.tool_choice` | 403 | Any tool or tool choice that is not `type: "function"` |
 | `request.include` | 403 | Any `include` other than `reasoning.encrypted_content` |
+| `request.input` | 403 | Input parts that make the provider fetch a URL or read a stored file or item (`input_image`, `input_file`, `input_audio`, `item_reference`, or any `image_url`, `file_url`, `file_id`, `file_data` key): an egress and data channel outside the habitat's policy |
+| `request.state` | 403 | `previous_response_id` or `conversation`: provider-side context is billed but not counted in the reservation |
+| `request.service_tier` | 403 | Any `service_tier` other than `auto`/`default` (a pricier tier would be under-counted by the static price table) |
 | `request.tools_foreign` | 403 | A function tool name outside the mission's grant: the session is revoked (`session.rejected`) |
 | `mission.unknown`, `mission.lease` | 403 | Sessions whose mission is missing or no longer held |
 | `budget.turns` | 402 | More model calls than the session's turn budget |

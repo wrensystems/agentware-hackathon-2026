@@ -81,6 +81,32 @@ def _bearer(request: Request) -> str:
     return token.strip() if scheme.lower() == "bearer" else ""
 
 
+FORBIDDEN_INPUT_TYPES = {"input_image", "input_file", "input_audio", "item_reference"}
+_FORBIDDEN_INPUT_KEYS = {"image_url", "file_url", "file_id", "file_data"}
+
+
+def _forbidden_input(value: Any, depth: int = 0) -> str | None:
+    """The first forbidden content-part type (or URL/file key) anywhere in ``input``, else None."""
+    if depth > 32:
+        return "nesting"
+    if isinstance(value, dict):
+        t = value.get("type")
+        if isinstance(t, str) and t in FORBIDDEN_INPUT_TYPES:
+            return t
+        for k, v in value.items():
+            if k in _FORBIDDEN_INPUT_KEYS:
+                return k
+            found = _forbidden_input(v, depth + 1)
+            if found:
+                return found
+    elif isinstance(value, list):
+        for v in value:
+            found = _forbidden_input(v, depth + 1)
+            if found:
+                return found
+    return None
+
+
 def police(body: dict[str, Any], *, session: Session, prices: PriceTable, max_output_tokens: int) -> dict[str, Any]:
     """Return the body to forward, or raise ``_Refusal`` (403) naming the violated rule."""
     if body.get("stream"):
@@ -121,6 +147,21 @@ def police(body: dict[str, Any], *, session: Session, prices: PriceTable, max_ou
                 )
         if not ok:
             raise _Refusal(403, "request.tool_choice", "`tool_choice` may only select function tools.")
+
+    # Provider-side state: the context it carries is billed but invisible to the reservation (which counts
+    # request bytes), and a stored conversation could hold anything.
+    for field in ("previous_response_id", "conversation"):
+        if body.get(field) is not None:
+            raise _Refusal(403, "request.state", f"`{field}` is not permitted: send the full input.")
+    tier = body.get("service_tier")
+    if tier is not None and tier not in ("auto", "default"):
+        # Priced tiers (e.g. priority) cost more than the static price table, so spend would be under-counted.
+        raise _Refusal(403, "request.service_tier", "Only the default service tier is permitted.")
+    # Content parts that make the provider fetch a URL, read a stored file from the account, or replay a stored
+    # item are an egress and data channel outside the habitat's policy. The runtimes send text only.
+    bad = _forbidden_input(body.get("input"))
+    if bad:
+        raise _Refusal(403, "request.input", f"Input items of type {bad[:64]!r} are not permitted.")
 
     include = body.get("include")
     if include is not None:

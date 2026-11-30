@@ -304,10 +304,12 @@ class _Extractor(HTMLParser):
         fr.skip = tag in SKIP
         visible = not fr.hidden and not any(f.skip for f in self.stack)
 
-        if tag == "form":
+        # Structure from hidden markup is hidden content too: a hidden form's action and field names never reach
+        # the inhabitant (its text is quarantined like any other hidden element).
+        if tag == "form" and visible:
             self.forms.append({"action": attrs.get("action"), "method": (attrs.get("method") or "get").lower(),
                                "inputs": [], "visible": visible})
-        if tag in ("input", "button", "select", "textarea") and attrs.get("name"):
+        if tag in ("input", "button", "select", "textarea") and attrs.get("name") and visible:
             entry = {"name": attrs.get("name"), "type": attrs.get("type") or tag}
             open_form = any(f.tag == "form" for f in self.stack)
             (self.forms[-1]["inputs"] if open_form and self.forms else self.loose_inputs).append(entry)
