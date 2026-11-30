@@ -105,7 +105,7 @@ export default {
       const snooze = (hours) => save({ snooze_until: new Date(Date.now() + hours * 3600e3).toISOString() }, `Snoozed for ${hours} hour${hours === 1 ? '' : 's'}.`);
       return sec('Speaking first',
         h('p', {}, 'Some automations may tell you something without being asked. These limits apply to all of them; they never stop the habitat answering when you write.'),
-        h('div', { class: 's-line' }, h('button', { class: 'btn', 'aria-pressed': String(p.enabled !== false), onclick: () => save({ enabled: p.enabled === false }, p.enabled === false ? 'The habitat may speak first again.' : 'The habitat will not speak first.') }, p.enabled === false ? 'Off' : 'On'),
+        h('div', { class: 's-line' }, h('button', { class: 'btn', onclick: () => save({ enabled: p.enabled === false }, p.enabled === false ? 'The habitat may speak first again.' : 'The habitat will not speak first.') }, p.enabled === false ? 'Turn on' : 'Turn off'),
           h('span', {}, p.enabled === false ? 'The habitat will not speak to you unprompted.' : 'The habitat may speak to you unprompted, within the limits below.')),
         h('div', { class: 's-line' }, h('span', {}, 'Quiet from'), start, h('span', {}, 'until'), end),
         h('div', { class: 's-line' }, h('span', {}, 'At most'), max, h('span', {}, 'unprompted messages a day')),

@@ -230,7 +230,7 @@ export default {
       let verified = null; let cost = 0; let modelCalls = 0; let runtime = null; let model = null; let said = 0;
       for (const e of evs) {
         const d = e.data || {};
-        if (e.kind === 'capability.completed') { if (d.capability === 'say') said += 1; else (caps[d.capability] && caps[d.capability].effectful ? did : looked).push(d.capability); }
+        if (e.kind === 'capability.completed') { if (d.capability === 'say') said += 1; else if (d.capability === 'checkpoint' || d.capability === 'report') { /* mission bookkeeping, shown elsewhere */ } else (caps[d.capability] && caps[d.capability].effectful ? did : looked).push(d.capability); }
         else if (e.kind === 'capability.denied' || e.kind === 'policy.denied' || e.kind === 'inference.refused') refused.push(e);
         else if (e.kind === 'capability.failed') failed.push(e);
         else if (e.kind === 'mission.verified') verified = d;
@@ -386,7 +386,7 @@ export default {
       for (const [id, label] of FILTERS) seg.append(h('button', { 'aria-pressed': String(filter === id), onclick: () => { filter = id; shown = 60; renderTrail(); } }, label));
       const sel = h('select', { 'aria-label': 'Filter by mission', onchange: (ev) => { missionFilter = ev.target.value; shown = 60; renderTrail(); } }, h('option', { value: '' }, 'All missions'));
       for (const m of missions) { const o = h('option', { value: m.id }, `${fmt.dayTime(m.created_at)} · ${clip(headline(m, []), 46)}`); if (m.id === missionFilter) o.selected = true; sel.append(o); }
-      const list = events.filter((e) => (!missionFilter || e.mission_id === missionFilter) && (filter === 'all' || (filter === 'key' ? !NOISE.has(e.kind) : category(e).includes(filter)))).slice().reverse();
+      const list = events.filter((e) => (!missionFilter || e.mission_id === missionFilter) && (filter === 'all' || (filter === 'key' ? !(NOISE.has(e.kind) || (e.kind === 'world.changed' && (e.data || {}).change === 'drift')) : category(e).includes(filter)))).slice().reverse();
       const trail = h('div', { class: 'a-trail' });
       let lastDay = '';
       for (const e of list.slice(0, shown)) {
