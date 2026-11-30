@@ -2,10 +2,14 @@
 
 Agentware 2026, Open Track.
 
-Cognitive Habitat is an environment a person can talk to, and that acts for them across several territories of
-their life: a calendar, a task list, a home and a body of personal records (sleep, heart-rate variability, mood,
-journal, beliefs and more). In this repository the person is fictional and all of that data is synthetic. The
-home is a labelled simulation.
+Cognitive Habitat is a persistent, governed environment that a person can talk to and that acts for them across
+several territories of their life: a calendar, a task list, a home and a body of personal records (sleep,
+heart-rate variability, mood, journal, beliefs and more). It holds the state, the authority and the evidence;
+agent runtimes (its "inhabitants") are summoned to do work in it and leave. In this repository the person is
+fictional and all of that data is synthetic. The home is a labelled simulation. The project is continuing: the
+Agentware 2026 submission is one milestone of it, not its boundary.
+
+## The inhabitants can change. The habitat persists.
 
 The work is never done by a long-lived agent. When there is something to do (the owner says something, a source
 lands in the inbox, or a deterministic detector finds a reason), the habitat creates a *mission* and starts an
@@ -13,10 +17,39 @@ lands in the inbox, or a deterministic detector finds a reason), the habitat cre
 key, no files and no authority of its own. Everything it does goes through the habitat, which decides each request
 against a grant fixed when the mission was created, records it in an append-only ledger, and executes it itself,
 so it can also refuse or cancel it. The conversation, the owner's records, the calendar and the rest live in the
-habitat, so the next turn can be answered by a different runtime and nothing is lost. The short version: agents are
-replaceable; state, authority and evidence are not.
+habitat, so the next turn can be answered by a different runtime and nothing is lost. Agents are replaceable;
+state, authority and evidence are not.
 
-**What was submitted to Agentware** is one autonomous job, **Vault Steward**: when a source (a web page, a
+## Personal understanding and operational agency are equally fundamental
+
+The habitat is meant to know the person and to act for them, and neither is an add-on to the other.
+
+- **Personal understanding.** The habitat keeps typed records of the owner's life with provenance (about 500
+  synthetic records across 14 domains), lets the owner accept, reject or retract what an inhabitant proposes, and
+  computes a few deterministic signals from them. In trace 07 an inhabitant answered "why have I been feeling flat
+  and slow" from the owner's own sleep and heart-rate-variability records and journal, said the records did not
+  establish a cause, and stored its reading only as a *proposed* record.
+- **Operational agency.** The habitat's inhabitants change the owner's world through governed tools, with each
+  change attributed and recorded. In the same trace an inhabitant moved a flexible calendar block and dimmed a
+  simulated lamp; a request that needed the owner was recorded as an approval, and after the owner approved it the
+  habitat itself carried it out.
+
+## Contents
+
+- [What was submitted to Agentware](#what-was-submitted-to-agentware) and the architecture diagram
+- [Run it in under 15 minutes](#run-it-in-under-15-minutes) (offline, replay, live)
+- [What you can do in the habitat](#what-you-can-do-in-the-habitat)
+- [Runtime independence and provider independence](#runtime-independence-and-provider-independence-are-different-things)
+- [Genuine, simulated, unavailable](#genuine-simulated-unavailable)
+- [Connecting to the world](#connecting-to-the-world)
+- [Kill switch](#kill-switch), [Traces and the Trap Pack](#traces-and-the-trap-pack)
+- [Latest changes](#latest-changes)
+- [Roadmap](#roadmap-intentions-not-features)
+- [Repository map](#repository-map), [Limitations](#limitations-and-what-is-simulated), [Licence](#licence)
+
+## What was submitted to Agentware
+
+The submission was one autonomous job, **Vault Steward**: when a source (a web page, a
 transcript, an email, a data file) lands in the inbox, the habitat turns it into one new, linked, attributed note in
 the owner's Markdown vault (a git repository) and checks the result itself, with no model involved. That milestone
 is preserved at the git tag `agentware-milestone-1`. Since then the same core has been extended with conversation,
@@ -185,14 +218,34 @@ In the interface at `/`:
 - **Turn a responsibility off, or ask it to check its triggers now** (Charges), and **stop everything** (the
   "Stop everything" button in the header, or KILL in `/activity`).
 
-What is real and what is not:
+## Runtime independence and provider independence are different things
 
-| | What |
+Three execution runtimes are qualified live: the OpenAI Agents SDK, a framework-free reference loop and PydanticAI.
+Any of them can take over a mission from another, which is runtime independence. Inference is a separate matter:
+every runtime thinks through the habitat's gateway, and the gateway currently forwards to one provider, OpenAI
+(`src/habitat/gateway/`; see also "Replacement is across runtimes, not providers" under limitations).
+
+<!-- FINAL: provider abstraction status -->
+
+## Genuine, simulated, unavailable
+
+| Status | What |
 | --- | --- |
-| **Genuine** (real code paths, persistent state) | The conversation store; memory with provenance and an owner-side accept/reject/retract lifecycle; the calendar and task stores (habitat-native SQLite tables, not connected to any external service); vault notes as git commits; web search and fetch; governance (grants, policy rules, per-mission limits); approvals; the kill switch; three model-backed runtimes (OpenAI Agents SDK, PydanticAI, a framework-free reference loop) |
+| **Genuine** (real code paths, persistent state) | The conversation store; memory with provenance and an owner-side accept/reject/retract lifecycle; the calendar and task stores (habitat-native SQLite tables, not connected to any external service); vault notes as git commits; web search and fetch; governance (grants, policy rules, per-mission limits); approvals; the kill switch; three model-backed runtimes |
 | **Simulated** (labelled as such) | The home (a stateful simulation of a flat: lamps, blinds, speaker, thermostat, front-door lock, sensors; no devices); the scripted inhabitant used by `--offline` and the tests; the fixture web provider in offline mode; the scripted stand-in model provider used in tests |
 | **Synthetic** | The owner, Odile Pemberthy, and all personal data: about 500 records across 14 domains, generated deterministically and ingested through the ordinary ingestion path; her vault, calendar and tasks |
-| **Not there** | Voice; real calendar, home or wearable integrations; control of a computer; messaging to anyone but the owner; a persistent named identity for the inhabitant; long-running inhabitants |
+| **Unavailable** | Voice; real calendar, home or wearable integrations; control of a computer; messaging to anyone but the owner; a persistent named identity for the inhabitant; long-running inhabitants; providers other than OpenAI |
+
+## Connecting to the world
+
+What exists today: a habitat-native calendar and task list (SQLite tables inside the habitat, not synchronised with
+any external service); the sandbox vault, a git repository the habitat writes to create-only; web retrieval through
+Keenable's keyless or keyed endpoints, with a fallback chain (Keenable first, then Wikipedia and arXiv for search,
+site-specific providers and a direct fetcher for pages; `src/habitat/web/chain.py`); file ingestion for personal
+records (CSV, Markdown or JSON, deterministic and model-free); and a simulated home. Nothing connects to a real
+calendar, wearable, home or account.
+
+<!-- FINAL: connectors -->
 
 Observed in trace 07 (`gpt-6.2-sol` through the gateway):
 
@@ -251,6 +304,26 @@ results file says what broke, what was changed, and keeps both sets of traces. T
 `tests/trap-pack/outputs/`. The Trap Pack exercises Vault Steward. Tiers 1 and 2 were re-run on the
 expanded habitat. Of the live tier, only the two Open Track files (19 and 20) were re-run on it, and both held;
 the other 18 live results are from the milestone build.
+
+<!-- FINAL: trap pack -->
+
+## Latest changes
+
+<!-- FINAL: what the final campaign added -->
+
+## Roadmap (intentions, not features)
+
+None of the following exists in the repository today. It is direction, not a commitment or a schedule.
+
+- Further health integrations and import adapters for personal records.
+- Nutrition.
+- Dreams and reflective understanding.
+- Voice.
+- Computer control.
+- Environmental embodiment: a real home alongside the simulated one.
+- Broader interoperability: external MCP servers under the habitat's governance, more providers and local
+  inference.
+- Deeper longitudinal intelligence over the owner's records.
 
 ## Repository map
 
