@@ -33,7 +33,7 @@ def test_build_grant_is_exactly_as_specified():
     r = build()
     assert isinstance(r, Responsibility)
     assert r.name == wellbeing_checkin.NAME == "wellbeing_checkin"
-    assert r.grant.capabilities == ["orient", "say", "remember", "memory_search", "memory_get", "life_timeline",
+    assert r.grant.capabilities == ["orient", "say", "remember", "relate", "memory_search", "memory_get", "life_timeline",
                                     "calendar_list", "calendar_add", "task_list", "task_add", "home_state",
                                     "home_set", "checkpoint", "report"]
     assert not r.grant.web_search and not r.grant.web_fetch
