@@ -17,7 +17,7 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-btns{display:flex;gap:var(--s2);flex-wrap:wrap}
 .v-memory .mm-read{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--s6)}
 @media (max-width:820px){.v-memory .mm-read{grid-template-columns:1fr}.v-memory .mm-index{position:static}}
-@media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr}.v-memory .mm-detail{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:var(--s4)}}
+@media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr !important}.v-memory .mm-detail{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:var(--s4)}}
 .v-memory .mm-index{list-style:none;margin:0;padding:0;position:sticky;top:var(--s4);align-self:start}
 .v-memory .mm-index button{display:flex;justify-content:space-between;gap:var(--s2);width:100%;background:none;border:0;border-left:2px solid transparent;padding:5px var(--s3);font:14px var(--font-text);color:var(--ink-2);cursor:pointer;text-align:left;transition:color var(--dur) var(--ease)}
 .v-memory .mm-index button:hover{color:var(--ink)}
@@ -75,6 +75,9 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 
 const cap = s => (s || '').replace(/[_-]/g, ' ').replace(/^./, c => c.toUpperCase());
 const isMetric = r => (r.tags || []).some(t => t.startsWith('metric:'));
+const RELATIONS = { co_occurs: 'Happen together', precedes: 'One comes before the other', echoes: 'One echoes the other', contrasts: 'They contrast',
+  revises: 'One revises the other', supports: 'One supports the other', may_explain: 'One may help explain the other', interprets: 'A reading of these records' };
+const relLabel = r => RELATIONS[r] || cap(r);
 const LANE_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
 function confText(c) {
   if (c == null) return 'not stated';
@@ -149,7 +152,7 @@ export default {
           el('dt', { text: 'When' }), el('dd', { text: whenLabel(r) }),
           el('dt', { text: 'Territory' }), el('dd', { text: cap(r.domain) }),
           el('dt', { text: r.kind === 'interpretation' ? 'Proposed by' : 'Source' }), el('dd', { text: sourceLabel(r.source) }),
-          x.relation ? [el('dt', { text: 'Kind of relation' }), el('dd', { text: cap(x.relation) })] : null,
+          x.relation ? [el('dt', { text: 'Kind of relation' }), el('dd', { text: relLabel(x.relation) })] : null,
           x.significance ? [el('dt', { text: 'Why it may matter' }), el('dd', { text: x.significance })] : null,
           r.kind === 'interpretation' ? [el('dt', { text: 'Confidence' }), el('dd', { text: confText(r.confidence) })] : null,
           el('dt', { text: 'Status' }), el('dd', { text: statusText(r) })),
@@ -207,7 +210,8 @@ export default {
     function openConnect() {
       const chosen = new Set();
       const st = el('textarea', { id: 'mm-c-t', placeholder: 'How do you think these relate? It will be kept as your hypothesis.' });
-      const rl = el('input', { type: 'text', id: 'mm-c-r', placeholder: 'e.g. goes with, may follow, echoes' });
+      const rl = el('select', { id: 'mm-c-r' }, Object.entries(RELATIONS).filter(([k]) => k !== 'interprets').map(([k, v]) => el('option', { value: k, text: v })));
+      st.maxLength = 400;
       const sg = el('input', { type: 'text', id: 'mm-c-s', placeholder: 'Optional' });
       const find = el('input', { type: 'text', id: 'mm-c-f', placeholder: 'Search records to cite' });
       const hits = el('div'), picked = el('p', { class: 'mm-result', text: 'No records chosen yet.' });
@@ -219,10 +223,10 @@ export default {
       };
       find.addEventListener('input', showHits);
       const go = el('button', { type: 'button', class: 'btn primary', text: 'Record this connection', onclick: async () => {
-        if (!st.value.trim() || !chosen.size) { ctx.toast('A connection needs a statement and at least one record as evidence.', 'info'); return; }
+        if (!st.value.trim() || !chosen.size || chosen.size > 8) { ctx.toast('A connection needs a statement and between one and eight records as evidence.', 'info'); return; }
         go.disabled = true;
         try {
-          const body = { relation: rl.value.trim() || 'related', statement: st.value.trim(), evidence: [...chosen] };
+          const body = { relation: rl.value, statement: st.value.trim(), evidence: [...chosen] };
           if (sg.value.trim()) body.significance = sg.value.trim();
           const out = await ctx.api('/api/relationships', { method: 'POST', body });
           ctx.toast('Recorded as your hypothesis.', 'ok'); ctx.closeInspector(); tab = 'conn'; selected = (out && out.id) || null; load();
@@ -304,7 +308,7 @@ export default {
         el('p', { class: 'mm-big', text: r.statement }),
         el('p', { class: 'mm-hyp', text: 'A possible connection between records. It is not an established fact, a cause, or a medical conclusion.' }),
         el('dl', { class: 'mm-dl' },
-          x.relation ? [el('dt', { text: 'Kind of relation' }), el('dd', { text: cap(x.relation) })] : null,
+          x.relation ? [el('dt', { text: 'Kind of relation' }), el('dd', { text: relLabel(x.relation) })] : null,
           x.significance ? [el('dt', { text: 'Why it may matter' }), el('dd', { text: x.significance })] : null,
           el('dt', { text: 'Proposed by' }), el('dd', { text: `${sourceLabel(r.source)}, ${whenLabel(r)}` }),
           el('dt', { text: 'Confidence' }), el('dd', { text: confText(r.confidence) }),
