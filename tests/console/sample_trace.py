@@ -191,4 +191,5 @@ def build_sample_trace() -> list[Event]:
         context={"trigger": "morning"})
     add(K.INHABITANT_SAID, 0.4, E, S4, thread_id="thr_1", message_id="msg_2", text="About six hours.",
         runtime="pydantic-ai")
+    add(K.HABITAT_SAID, 0.2, E, None, thread_id="thr_1", message_id="msg_3", text="You approved the request. It was carried out.", role="habitat")
     return ev

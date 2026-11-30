@@ -213,7 +213,7 @@ Observed in trace 07 (`gpt-6.2-sol` through the gateway):
 - With no one asking, the detectors fired on the seeded data (several short nights; lower heart-rate variability)
   and two check-in missions each posted a message to the owner's notices, citing figures, windows and the owner's
   own words, saying they could not tell the cause and asking how she felt. Two overlapping messages was judged too
-  many; limiting check-ins to one per day is planned but not yet in the code (the detector currently allows two).
+  many; the detector now raises at most one check-in per day, covering every signal present.
 
 ## Kill switch
 

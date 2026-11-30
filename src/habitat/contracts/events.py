@@ -58,6 +58,7 @@ class K:
     # conversation (the owner and whoever is inhabiting)
     OWNER_SAID = "conversation.owner_said"       # data: thread_id, message_id, text
     INHABITANT_SAID = "conversation.inhabitant_said"  # data: thread_id, message_id, text, runtime
+    HABITAT_SAID = "conversation.habitat_said"   # data: thread_id, message_id, text   (the habitat's own notice)
     # the owner's world (organs)
     WORLD_CHANGED = "world.changed"              # data: organ, change, detail{}, simulated; actor = owner | inhabitant:<id> | habitat
     TRIGGER_FIRED = "trigger.fired"              # data: responsibility, dedupe_key, objective, context{}

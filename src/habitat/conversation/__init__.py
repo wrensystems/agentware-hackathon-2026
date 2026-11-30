@@ -68,7 +68,7 @@ class SqliteConversationStore:
                        " VALUES (?,?,?,?,?,?,?,?,?)", (mid, thread_id, role, text, mission_id, session_id, runtime, now, n))
             title = thread.title or (text[:60] if role == "owner" else "")
             db.execute("UPDATE conv_threads SET updated_at = ?, title = ? WHERE id = ?", (now, title, thread_id))
-            kind = K.OWNER_SAID if role == "owner" else K.INHABITANT_SAID
+            kind = {"owner": K.OWNER_SAID, "inhabitant": K.INHABITANT_SAID}.get(role, K.HABITAT_SAID)
             actor = "owner" if role == "owner" else (f"inhabitant:{session_id}" if role == "inhabitant" else "habitat")
             self._ledger.append(kind, mission_id=mission_id, session_id=session_id, actor=actor,
                                 data={"thread_id": thread_id, "message_id": mid, "role": role, "text": text,
