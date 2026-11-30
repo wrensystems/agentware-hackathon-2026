@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognitive Habitat</title>
+<link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="app" class="app">
+  <nav id="rail" class="rail" aria-label="Workspaces"></nav>
+  <div class="stage">
+    <header class="topbar">
+      <div id="conn" class="conn" role="status" aria-live="polite" hidden></div>
+      <div class="cluster" id="cluster"></div>
+    </header>
+    <div id="killbanner" class="killbanner" role="alert" hidden></div>
+    <main id="main" class="main" tabindex="-1"></main>
+    <footer id="honesty" class="honesty"></footer>
+  </div>
+  <aside id="inspector" class="inspector" aria-label="Inspector" hidden></aside>
+</div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem">This interface needs JavaScript. The earlier interface is at <a href="/classic">/classic</a>.</p></noscript>
+<script type="module" src="/app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+Vendored fonts (served locally; no runtime CDN)
+
+font-fraunces.woff2  Fraunces (variable, latin subset, weight axis)
+  Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces)
+font-inter.woff2     Inter (variable, latin subset, weight axis)
+  Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+Both are licensed under the SIL Open Font License, Version 1.1.
+The full licence text is available at https://openfontlicense.org/open-font-license-official-text/
+Files were obtained from the Fontsource distribution (cdn.jsdelivr.net/fontsource).
+
+Summary of the OFL 1.1 terms that apply here: the fonts may be used, studied, modified and
+redistributed freely as long as they are not sold by themselves; copies must carry the copyright
+notice and this licence; reserved font names may not be used for modified versions; and the fonts
+remain under this licence. THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
