@@ -91,6 +91,12 @@ class Supervisor:
         h = self.h
         runtime = self.runtime_for(mission)
         model = "none" if runtime == "scripted" else h.settings.model
+        previous = [e.data.get("runtime") for e in h.ledger.read(mission_id=mission.id, kinds=[K.SESSION_ISSUED])]
+        h.ledger.append(K.NOTE, mission_id=mission.id, data={
+            "message": (f"summoning a '{runtime}' inhabitant to continue the mission from habitat state "
+                        f"(attempt {mission.attempt + 1}; previous inhabitant: '{previous[-1]}')"
+                        if previous else f"summoning a '{runtime}' inhabitant (attempt 1)"),
+            "runtime": runtime, "attempt": mission.attempt + 1})
         try:
             session, token = h.sessions.issue(mission_id=mission.id, runtime=runtime, model=model)
         except KillEngaged:
@@ -124,11 +130,15 @@ class Supervisor:
             h.sessions.mark_exited(session.id, exit_code=code)
         except HabitatError:
             pass
+        killed = h.kill.engaged()
         if code != 0 or note:
             tail = (out or b"").decode("utf-8", "replace")[-1200:].replace(token, "[session-token]")
-            h.ledger.append(K.NOTE, mission_id=mission.id, session_id=session.id,
-                            data={"message": note or "inhabitant process exited abnormally",
-                                  "exit_code": code, "runtime": runtime, "output_tail": tail})
+            message = note or ("inhabitant process terminated by the kill switch (expected)" if killed
+                               else "inhabitant process exited abnormally")
+            data = {"message": message, "exit_code": code, "runtime": runtime}
+            if not killed:
+                data["output_tail"] = tail                         # after a kill the tail is just the fallout
+            h.ledger.append(K.NOTE, mission_id=mission.id, session_id=session.id, data=data)
         if h.kill.engaged():
             return h.missions.get(mission.id)                      # the kill switch has already released it
         return h.settle(mission.id)
