@@ -7,12 +7,13 @@ import ipaddress
 import socket
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urlsplit
 
 from habitat.contracts import CapabilityContext, CapabilityResult, digest
 from habitat.contracts.capabilities import WEB_FETCH, WEB_SEARCH
 from habitat.contracts.governance import MissionFacts
 from habitat.contracts.web import WebError, WebProvider
+from habitat.governance.egress import _ip_blocked
 
 from ._base import BaseCapability
 
@@ -30,10 +31,7 @@ def _check_ip(raw: str) -> None:
     ip = ipaddress.ip_address(raw.split("%", 1)[0])
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
-    if (
-        ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast
-        or ip.is_unspecified or ip.is_reserved or not ip.is_global
-    ):
+    if _ip_blocked(ip):
         raise EgressRefused(f"the address {ip} is not a public internet address")
 
 
@@ -146,7 +144,9 @@ class WebFetch(BaseCapability):
         self._web = web
 
     async def run(self, ctx: CapabilityContext, args: dict[str, Any], started: datetime) -> CapabilityResult:
-        url = args["url"].strip()
+        # Provenance ignores the fragment, so the fragment is not sent either: otherwise any text could ride out
+        # to the fetch provider appended to a known URL after '#'.
+        url = urldefrag(args["url"].strip()).url
         provider = getattr(self._web, "name", "unknown")
         if self._contains_protected(ctx, url):
             return self.fail(
