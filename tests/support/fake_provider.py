@@ -29,9 +29,11 @@ def _response(model: str, output: list[dict[str, Any]], *, input_tokens: int = 1
     }
 
 
-def scripted_responses(plan: Callable[[list[dict[str, Any]]], list[Step]] | list[Step], *, seen: list[dict] | None = None):
+def scripted_responses(plan: Callable[[list[dict[str, Any]]], list[Step]] | list[Step], *,
+                       seen: list[dict] | None = None, before=None):
     """Build a Starlette endpoint. ``plan`` is a fixed list of tool calls, or a function of the tool outputs
-    received so far that returns the full list (so later steps can depend on earlier results)."""
+    received so far that returns the full list (so later steps can depend on earlier results).
+    ``before(step_index, body)`` is an optional async hook awaited before each response."""
 
     async def endpoint(request: Request) -> JSONResponse:
         body = await request.json()
@@ -40,6 +42,8 @@ def scripted_responses(plan: Callable[[list[dict[str, Any]]], list[Step]] | list
         items = body.get("input") if isinstance(body.get("input"), list) else []
         outputs = [i for i in items if isinstance(i, dict) and i.get("type") == "function_call_output"]
         steps = plan(outputs) if callable(plan) else plan
+        if before is not None:                                    # test hook: e.g. hold a call "in flight"
+            await before(len(outputs), body)
         if len(outputs) < len(steps):
             name, args = steps[len(outputs)]
             call = {"type": "function_call", "id": f"fc_{uuid.uuid4().hex[:24]}", "call_id": f"call_{uuid.uuid4().hex[:24]}",
@@ -50,3 +54,14 @@ def scripted_responses(plan: Callable[[list[dict[str, Any]]], list[Step]] | list
         return JSONResponse(_response(body.get("model", "fake"), [message]))
 
     return endpoint
+
+
+def tool_output_json(item: dict[str, Any]) -> Any:
+    """Decode a ``function_call_output`` item's payload (runtimes send a string, sometimes a list of parts)."""
+    out = item.get("output")
+    if isinstance(out, list):
+        out = "".join(p.get("text", "") for p in out if isinstance(p, dict))
+    try:
+        return json.loads(out) if isinstance(out, str) else out
+    except ValueError:
+        return out
