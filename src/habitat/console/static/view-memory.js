@@ -17,7 +17,7 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-btns{display:flex;gap:var(--s2);flex-wrap:wrap}
 .v-memory .mm-read{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--s6)}
 @media (max-width:820px){.v-memory .mm-read{grid-template-columns:1fr}.v-memory .mm-index{position:static}}
-@media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr !important}.v-memory .mm-detail{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:var(--s4)}}
+@media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr !important}.v-memory .mm-detail{border-left:0 !important;padding-left:0 !important;border-top:1px solid var(--line);padding-top:var(--s4)}}
 .v-memory .mm-index{list-style:none;margin:0;padding:0;position:sticky;top:var(--s4);align-self:start}
 .v-memory .mm-index button{display:flex;justify-content:space-between;gap:var(--s2);width:100%;background:none;border:0;border-left:2px solid transparent;padding:5px var(--s3);font:14px var(--font-text);color:var(--ink-2);cursor:pointer;text-align:left;transition:color var(--dur) var(--ease)}
 .v-memory .mm-index button:hover{color:var(--ink)}
