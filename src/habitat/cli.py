@@ -46,13 +46,12 @@ def _labels(s: Settings) -> list[str]:
 
 
 def _ensure_seeded(s: Settings, profile: str = "researcher") -> None:
-    from .app import build_habitat
-    from .world import seed_world
+    from .app import build_habitat, seed_habitat
 
     if (s.vault_path / ".git").exists():
         return
     habitat = build_habitat(s)
-    seed_world(s.home, habitat.memory, profile=profile)
+    seed_habitat(habitat, profile=profile)
     habitat.db.close()
 
 
@@ -145,8 +144,8 @@ def cmd_serve(args) -> int:
     s = _settings(args)
     _ensure_seeded(s, args.profile)
     habitat = build_habitat(s, mode="live" if s.runtimes != ["scripted"] else "offline-demo", labels=_labels(s))
-    app = create_app(habitat, supervisor=Supervisor(habitat, runtimes=s.runtimes))
-    print(f"habitat: console http://{s.host}:{s.port}/   inbox {s.inbox_path}")
+    app = create_app(habitat, supervisor=Supervisor(habitat, runtimes=s.runtimes, proactive=s.proactive))
+    print(f"habitat: open http://{s.host}:{s.port}/   (activity monitor at /activity)   inbox {s.inbox_path}")
     print(f"         provider={s.provider} model={s.model} runtimes={','.join(s.runtimes)} web={habitat.web.name} "
           f"ceiling=${s.spend_ceiling_usd:.2f} (spent ${habitat.spend.spent():.4f})")
     uvicorn.run(app, host=s.host, port=s.port, log_level="warning")

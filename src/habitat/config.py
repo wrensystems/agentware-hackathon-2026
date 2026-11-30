@@ -55,6 +55,9 @@ class Settings:
     # inhabitant runtimes, in rotation order: attempt 0 uses the first, a replacement uses the next
     runtimes: list[str] = field(default_factory=lambda: ["openai-agents", "reference"])
 
+    # the habitat's own initiative: evaluate responsibilities' detectors while serving
+    proactive: bool = True
+
     # web
     web_provider: str = "auto"                     # "auto" (keenable -> wikipedia -> arxiv) | "fixture"
     keenable_api_key: str | None = None
@@ -103,6 +106,7 @@ class Settings:
             lease_seconds=int(env.get("HABITAT_LEASE_SECONDS", "300")),
             runtimes=[r.strip() for r in env.get("HABITAT_RUNTIMES", "openai-agents,reference").split(",") if r.strip()],
             web_provider=env.get("HABITAT_WEB_PROVIDER", "auto"),
+            proactive=env.get("HABITAT_PROACTIVE", "1") not in ("0", "false", "no"),
             keenable_api_key=env.get("KEENABLE_API_KEY") or None,
         )
         if env.get("HABITAT_SPEND_STORE"):
