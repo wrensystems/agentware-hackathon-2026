@@ -150,13 +150,13 @@ export default {
       }
       counts.today = cal ? left : null; say();
       const names = ['Today', 'Tomorrow'];
-      ahead.replaceChildren(...days.map((day, i) => {
+      ahead.replaceChildren(...[...days.map((day, i) => {
         day.items.sort((a, b) => a.t - b.t);
         const extra = i === 0 ? over : [];
         if (i > 1 && !day.items.length) return null;
         return h('div', { class: 'day' }, h('h4', null, h('b', { text: names[i] || day.d.toLocaleDateString('en-GB', { weekday: 'long' }) }), `${day.d.getDate()} ${day.d.toLocaleDateString('en-GB', { month: 'short' })}`),
           ...extra, ...day.items.map((x) => x.el), !day.items.length && !extra.length ? h('p', { class: 'free', text: 'Nothing planned.' }) : null);
-      }), !cal && !tasks ? h('p', { class: 'empty', text: 'No calendar or task organ is attached to this habitat.' }) : null);
+      }), !cal && !tasks ? h('p', { class: 'empty', text: 'No calendar or task organ is attached to this habitat.' }) : null].filter(Boolean));
     }
 
     async function loadSaid() {

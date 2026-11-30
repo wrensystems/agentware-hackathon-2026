@@ -101,8 +101,8 @@ export default {
       const item = (t) => h('button', { class: 'th', type: 'button', 'aria-current': cur && t.id === cur.id ? 'true' : null, onclick: () => open(t.id) },
         h('b', { text: tTitle(t) }), h('span', { text: t.last ? `${t.last.role === 'owner' ? 'You: ' : ''}${t.last.text}` : 'Nothing said yet' }));
       const conv = threads.filter((t) => t.kind !== 'notices'); const notices = threads.filter((t) => t.kind === 'notices');
-      list.replaceChildren(...conv.map(item), !conv.length ? h('p', { class: 'muted', style: { fontSize: '13px', padding: '0 12px' }, text: 'No conversations yet.' }) : null,
-        notices.length ? h('p', { class: 'eyebrow', text: 'From inhabitants' }) : null, ...notices.map(item));
+      list.replaceChildren(...[...conv.map(item), !conv.length ? h('p', { class: 'muted', style: { fontSize: '13px', padding: '0 12px' }, text: 'No conversations yet.' }) : null,
+        notices.length ? h('p', { class: 'eyebrow', text: 'From inhabitants' }) : null, ...notices.map(item)].filter(Boolean));
     }
     function renderRuntime() {
       const st = ctx.state() || {}; const opts = ['rotate', ...(st.runtimes || [])];
@@ -191,6 +191,7 @@ export default {
       try { full = await api(`/api/threads/${id}`); } catch (e) { if (alive) msgs.replaceChildren(h('p', { class: 'empty', text: `This conversation could not be read: ${e.message}` })); return; }
       if (!alive || !cur || cur.id !== id) return;
       cur = full.thread || cur; messages = full.messages || [];
+      titleEl.textContent = tTitle(cur);
       const lastM = messages[messages.length - 1];
       if (pending && messages.some((m) => m.role !== 'owner' && m.mission_id === pending.mission_id)) pending = null;
       if (!pending && lastM && lastM.role === 'owner' && lastM.mission_id && Date.now() - new Date(lastM.ts).getTime() < 120000) pending = { mission_id: lastM.mission_id, doing: 'The habitat is summoning an inhabitant…' };
