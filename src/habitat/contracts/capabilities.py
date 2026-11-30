@@ -26,6 +26,9 @@ class CapabilityContext:
     mission: Mission
     call_id: str
     idempotency_key: str              # sha256(mission_id, capability, canonical args): same request -> same key
+    # True only when the habitat is carrying out a request the owner explicitly approved. A capability's own
+    # defence-in-depth check must then accept what its rule would refuse *with needs_owner* (and nothing else).
+    owner_approved: bool = False
 
 
 class CapabilityResult(BaseModel):
