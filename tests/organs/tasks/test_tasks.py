@@ -152,9 +152,13 @@ async def test_update_rules(env):
     assert u(m, {"task_id": "tsk_nope", "priority": 1}).rule == "tasks.unknown_task"
     assert u(m, {"task_id": own["id"]}).rule == "tasks.invalid"
     assert u(m, {"task_id": own["id"], "due": "soon"}).rule == "tasks.invalid"
-    # due / priority / notes on any task
-    assert u(m, {"task_id": own["id"], "due": d(7), "priority": 1, "notes": "draft ready"}) is None
-    assert u(m, {"task_id": own["id"], "due": None}) is None
+    # due / priority / notes: free on an inhabitant's task; on the owner's own task they need the owner
+    assert u(m, {"task_id": mine["id"], "due": d(7), "priority": 1, "notes": "draft ready"}) is None
+    assert u(m, {"task_id": mine["id"], "due": None}) is None
+    for change in ({"due": d(7)}, {"priority": 1}, {"notes": "draft ready"}, {"due": None}):
+        dec = u(m, {"task_id": own["id"], **change})
+        assert dec.rule == "tasks.owner_task" and dec.needs_owner is True, change
+    assert u(m, {"task_id": own["id"], "due": d(6), "priority": 2}) is None   # restating current values: no change
     # owner's task done -> needs owner
     dec = u(m, {"task_id": own["id"], "status": "done"})
     assert dec.rule == "tasks.owner_task" and dec.needs_owner is True and "Reply to reviewer 2" in dec.reason
@@ -174,7 +178,10 @@ async def test_update_effects_and_events(env):
     own = owner_task(org, "Owner's", due=d(6))
     mine = await inhabitant_task(caps, m)
     n = len(ledger.world())
-    r = await caps["task_update"].execute(ctx(m, key="u1"), {"task_id": own["id"], "due": d(8), "priority": 1})
+    r = await caps["task_update"].execute(ctx(m, key="u0"), {"task_id": own["id"], "due": d(8), "priority": 1})
+    assert not r.ok and r.receipt.detail["rule"] == "tasks.owner_task"     # the owner's task: not without them
+    approved = CapabilityContext(**{**ctx(m, key="u1").__dict__, "owner_approved": True})
+    r = await caps["task_update"].execute(approved, {"task_id": own["id"], "due": d(8), "priority": 1})
     assert r.ok and r.content["task"]["due"] == d(8) and r.content["changed"] == ["due", "priority"]
     w = ledger.world()[n:]
     assert len(w) == 1 and w[0]["actor"] == "inhabitant:ses_1" and w[0]["data"]["detail"]["changes"]["due"] == [d(6), d(8)]
@@ -182,7 +189,9 @@ async def test_update_effects_and_events(env):
     assert r.ok and r.content["changed"] == [] and len(ledger.world()) == n + 1
     r = await caps["task_update"].execute(ctx(m, key="u2"), {"task_id": mine["id"], "status": "done"})
     assert r.ok and r.content["task"]["status"] == "done" and r.content["task"]["completed_at"] == NOW.isoformat()
-    r = await caps["task_update"].execute(ctx(m, key="u3"), {"task_id": own["id"], "due": None})
+    r = await caps["task_update"].execute(ctx(m, key="u3"), {"task_id": mine["id"], "due": d(2)})
+    assert r.ok and r.content["task"]["due"] == d(2)
+    r = await caps["task_update"].execute(ctx(m, key="u4"), {"task_id": mine["id"], "due": None})
     assert r.ok and r.content["task"]["due"] is None
 
 
