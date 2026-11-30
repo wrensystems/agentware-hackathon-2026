@@ -144,3 +144,36 @@ async def test_kill_states(hab):
     assert k["last"]["counts"]["sessions_revoked"] == 1
     hab.hits.append(TriggerHit("probe:after", "x"))
     assert len(hab.detect(now=local(2026, 11, 30, 12))) == 1
+
+
+async def _asgi(app, method, path, body=b""):
+    import json as _json
+    sent = []
+    messages = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def receive():
+        return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+    async def send(msg):
+        sent.append(msg)
+
+    scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
+             "headers": [(b"content-type", b"application/json")], "http_version": "1.1", "scheme": "http",
+             "server": ("test", 80), "client": ("test", 1), "root_path": ""}
+    await app(scope, receive, send)
+    status = next(m["status"] for m in sent if m["type"] == "http.response.start")
+    data = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return status, _json.loads(data)
+
+
+async def test_settings_routes(hab):
+    from starlette.applications import Starlette
+
+    from habitat.preferences import create_routes
+    app = Starlette(routes=create_routes(hab))
+    status, out = await _asgi(app, "GET", "/api/settings")
+    assert status == 200 and set(out["proactivity"]["today"]) >= {"unprompted", "remaining", "quiet_now"}
+    status, out = await _asgi(app, "POST", "/api/settings/proactivity", b'{"enabled": false, "snooze_until": null}')
+    assert status == 200 and out["proactivity"]["enabled"] is False
+    status, out = await _asgi(app, "POST", "/api/settings/proactivity", b'{"quiet_hours": {"start": "9pm"}}')
+    assert status == 400 and "HH:MM" in out["error"]
