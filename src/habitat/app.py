@@ -11,6 +11,7 @@ import contextlib
 import dataclasses
 from datetime import datetime
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 from starlette.applications import Starlette
 from starlette.routing import Mount
@@ -122,6 +123,42 @@ def seed_habitat(habitat: Habitat, *, profile: str = "researcher") -> None:
             organ.seed(profile=profile)
 
 
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+class _OwnerOriginGuard:
+    """The owner API is unauthenticated and bound to loopback, but the owner's browser also visits other sites -
+    including links an inhabitant may have put in front of them. A browser always sends ``Origin`` on a
+    cross-origin POST, so a state-changing ``/api/`` request whose Origin is not this habitat on a loopback name
+    (or whose Host is not one, as under DNS rebinding) is refused. Clients that send no Origin (curl, tests) are
+    unaffected: this closes the browser path only, it is not authentication."""
+
+    def __init__(self, app: Any, *, hosts: set[str]):
+        self._app, self._hosts = app, hosts
+
+    def _local(self, netloc: str) -> bool:
+        try:
+            return (urlsplit("//" + netloc).hostname or "") in self._hosts
+        except ValueError:
+            return False
+
+    async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
+        if scope.get("type") == "http" and scope.get("method") not in ("GET", "HEAD", "OPTIONS")                 and str(scope.get("path", "")).startswith("/api/"):
+            headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+            origin, host = headers.get("origin"), headers.get("host", "")
+            if origin is not None:
+                try:
+                    o = urlsplit(origin)
+                    same = o.scheme in ("http", "https") and o.netloc == host and self._local(host)
+                except ValueError:
+                    same = False
+                if not same:
+                    from starlette.responses import JSONResponse
+                    await JSONResponse({"error": "cross-site request refused"}, status_code=403)(scope, receive, send)
+                    return
+        await self._app(scope, receive, send)
+
+
 def create_app(habitat: Habitat, *, supervisor: Supervisor | None = None,
                trace: Callable[[], list[dict[str, Any]]] | None = None) -> Starlette:
     surface = create_surface(habitat)
@@ -153,5 +190,6 @@ def create_app(habitat: Habitat, *, supervisor: Supervisor | None = None,
                         await task
 
     app = Starlette(routes=routes, lifespan=lifespan)
+    app.add_middleware(_OwnerOriginGuard, hosts=_LOOPBACK | {habitat.settings.host})
     app.state.habitat = habitat
     return app

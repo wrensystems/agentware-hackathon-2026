@@ -1,8 +1,10 @@
 # Owner API
 
 The HTTP API the owner's interface uses. Served by the habitat on `127.0.0.1` alongside the MCP surface and the
-inference gateway. It is the *owner's* side of the habitat: nothing here is reachable by an inhabitant, which can
-only use MCP tools and the gateway. JSON in, JSON out. Times are ISO 8601 UTC.
+inference gateway. It is the *owner's* side of the habitat: an inhabitant can only use MCP tools and the gateway,
+and `web_fetch` refuses loopback and private addresses. The API is unauthenticated; state-changing requests that
+carry a cross-site browser `Origin` (or a non-loopback `Host`) are refused with 403, so a page the owner opens
+cannot drive it from their browser. Any local process can still call it. JSON in, JSON out. Times are ISO 8601 UTC.
 
 Everything the interface shows is one of: habitat state read through these endpoints, or ledger events from the
 stream. The interface invents nothing.
@@ -104,4 +106,6 @@ Organs and their `state` (each emits `world.changed` on the stream when anything
 
 An approval is how authority is widened, and only the owner can do it. When policy refuses a request with
 `needs_owner`, the habitat records `approval.requested`. If the owner approves, that exact request (same
-capability, same arguments) is permitted once; the habitat summons an inhabitant to carry it out and tell the owner.
+capability, same arguments) is carried out once by the habitat itself (no inhabitant is involved), and a short
+habitat notice in the conversation says so. The notice names the capability and the approval id only; the full
+arguments are in the approval record (`args`), which is what the approval card shows.

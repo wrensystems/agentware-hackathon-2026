@@ -934,7 +934,7 @@ async function loadApprovals() {
 function renderApprovals() {
   const pend = APPROVALS.filter(a => a.state === "pending"), done = APPROVALS.filter(a => a.state !== "pending").slice(0, 6);
   const asker = a => { const e = (MEV.get(a.mission_id) || []).find(x => x.kind === "approval.requested" && (x.data || {}).approval_id === a.id); return e && e.session_id ? actorText(e.session_id) : "An inhabitant"; };
-  const item = (a, open) => '<div class="approval' + (open ? "" : " decided") + '"><div class="ask">' + esc(asker(a)) + ' asked to use <b>' + esc(a.capability) + "</b>" + (a.args_preview ? " with " + esc(argsText(a.args_preview)) : "") + "</div>" +
+  const item = (a, open) => '<div class="approval' + (open ? "" : " decided") + '"><div class="ask">' + esc(asker(a)) + ' asked to use <b>' + esc(a.capability) + "</b>" + ((a.args || a.args_preview) ? " with " + esc(argsText(a.args || a.args_preview)) : "") + "</div>" +
     '<div class="why">Policy refused it: ' + esc(a.reason || "") + (a.rule ? ' <span class="mono">[' + esc(a.rule) + "]</span>" : "") + ". For mission " + esc(MOBJ.get(a.mission_id) ? "“" + MOBJ.get(a.mission_id) + "”" : short(a.mission_id)) + ", " + esc(when(a.requested_at)) + ".</div>" +
     (open ? '<div class="row"><button class="btn warn" type="button" data-ap="' + esc(a.id) + '" data-d="approve">Allow this exact request, once</button><button class="btn" type="button" data-ap="' + esc(a.id) + '" data-d="deny">Refuse</button></div>'
       : '<div class="muted">' + esc({granted: "You allowed it", denied: "You refused it", used: "You allowed it, and it has been used"}[a.state] || a.state) + (a.decided_at ? ", " + esc(when(a.decided_at)) : "") + ".</div>") + "</div>";
