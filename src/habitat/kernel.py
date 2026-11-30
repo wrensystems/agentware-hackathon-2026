@@ -289,6 +289,9 @@ class Habitat:
         threshold over observations, a change in the world. Each reason creates at most one mission, ever."""
         ctx = DetectContext(now=now or datetime.now().astimezone(), memory=self.memory, world=self.world(),
                             events=self.ledger.read)
+        # Unprompted evaluation (no ``only``) is proactivity: the owner's preferences may hold it back. "Run now"
+        # (``only=name``) is the owner asking and bypasses them; a disabled responsibility is still skipped.
+        gate = getattr(self, "proactivity", None) if only is None else None
         created: list[Mission] = []
         for resp in self.responsibilities:
             if resp.detect is None or not self.enabled(resp.name) or (only and resp.name != only):
@@ -301,13 +304,21 @@ class Habitat:
             for hit in hits:
                 if self.db.one("SELECT 1 FROM habitat_triggers WHERE dedupe_key = ?", (hit.dedupe_key,)):
                     continue
+                if gate is not None:
+                    reason = gate.blocked(ctx.now)
+                    if reason:              # the dedupe key stays unconsumed, so it can fire once this lifts
+                        gate.suppressed(reason, ctx.now, responsibility=resp.name, dedupe_key=hit.dedupe_key)
+                        continue
                 mission = self.missions.create(resp.name, objective=hit.objective, dedupe_key=hit.dedupe_key,
                                                context={**hit.context, "trigger_key": hit.dedupe_key})
                 self.db.execute("INSERT OR IGNORE INTO habitat_triggers(dedupe_key, mission_id, responsibility, fired_at)"
                                 " VALUES (?,?,?,?)", (hit.dedupe_key, mission.id, resp.name, utcnow().isoformat()))
                 self.ledger.append(K.TRIGGER_FIRED, mission_id=mission.id,
                                    data={"responsibility": resp.name, "dedupe_key": hit.dedupe_key,
-                                         "objective": hit.objective, "context": hit.context})
+                                         "objective": hit.objective, "context": hit.context,
+                                         "unprompted": only is None})
+                if gate is not None:
+                    gate.record(mission.id, ctx.now, responsibility=resp.name)
                 created.append(mission)
         return created
 
@@ -730,6 +741,29 @@ class Habitat:
         return round(sum(e.data.get("cost_usd", 0.0) for e in self.ledger.read(kinds=[K.INFERENCE_SETTLED]))
                      + sum(e.data.get("charged_usd", 0.0) for e in self.ledger.read(kinds=[K.INFERENCE_ABORTED])), 6)
 
+    def _kill_view(self) -> dict[str, Any]:
+        """The kill switch as the interface reads it: running / stopping / stopped, since when, why, and the
+        last report as counts of what the switch recorded (a category it does not record is not shown)."""
+        engaged = self.kill.engaged()
+        stopping = bool(getattr(self.kill, "stopping", lambda: False)())
+        state = "stopping" if stopping else ("stopped" if engaged else "running")
+        kinds = [K.KILL_TRIGGERED, K.KILL_COMPLETED, K.KILL_RESET]
+        events = self.ledger.read(kinds=kinds)
+        last_of = {k: next((e for e in reversed(events) if e.kind == k), None) for k in kinds}
+        trig, done, reset = last_of[K.KILL_TRIGGERED], last_of[K.KILL_COMPLETED], last_of[K.KILL_RESET]
+        since_event = trig if state != "running" else reset
+        report = None
+        if done is not None:
+            data = done.data
+            report = {"at": done.ts.isoformat(), "reason": data.get("reason"),
+                      "duration_ms": data.get("duration_ms"),
+                      "counts": {k: len(v) for k, v in data.items() if isinstance(v, list)}}
+        view: dict[str, Any] = {"engaged": engaged, "state": state,
+                                "since": since_event.ts.isoformat() if since_event else None,
+                                "reason": (trig.data.get("reason") if trig else None) if state != "running" else None,
+                                "last": report}
+        return view
+
     def state(self) -> dict[str, Any]:
         replay = self.mode == "replay"                  # a replay shows a recording; this habitat's own config is moot
         return {
@@ -743,7 +777,7 @@ class Habitat:
             "spend": {"spent_usd": round(self.spend.spent(), 6), "ceiling_usd": self.spend.ceiling(),
                       "this_habitat_usd": self.this_habitat_spend()},
             "prices_source": self.prices.source,
-            "kill": {"engaged": self.kill.engaged()},
+            "kill": self._kill_view(),
             "in_flight": [c.model_dump(mode="json") for c in self.calls.in_flight()],
             "vault": str(self.settings.vault_path),
             "web": "see trace" if replay else self.web.name,
