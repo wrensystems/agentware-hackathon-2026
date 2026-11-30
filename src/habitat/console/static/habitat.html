@@ -111,7 +111,8 @@ aside h3{margin:4px 0 10px;font-size:19px}
 .msg{max-width:72ch;font-family:var(--serif);font-size:19px;line-height:1.55}
 .msg.owner{align-self:flex-end;background:var(--stone-2);border-radius:14px 14px 4px 14px;padding:10px 16px}
 .msg.inhabitant{align-self:flex-start;border-left:4px solid var(--rt);padding:2px 0 2px 16px}
-.msg.habitat{align-self:center;font-family:var(--sans);font-size:15px;color:var(--ink-2)}
+.msg.habitat{align-self:stretch;max-width:none;font-family:var(--sans);font-size:16px;color:var(--ink-2);background:color-mix(in srgb,var(--lichen) 8%,transparent);border:1px solid color-mix(in srgb,var(--lichen) 45%,transparent);border-radius:8px;padding:8px 14px}
+.msg.habitat .by{color:var(--lichen);font-weight:600}
 .msg .by{font-family:var(--sans);font-size:14px;color:var(--ink-3);margin-bottom:2px}
 .msg.inhabitant .by .rt{color:var(--rt);font-weight:650}
 .handover{align-self:stretch;display:flex;align-items:center;gap:12px;color:var(--ink-2);font-size:15px}
@@ -165,7 +166,9 @@ aside h3{margin:4px 0 10px;font-size:19px}
 .replaced s{font-family:var(--serif)}
 .chart{background:var(--stone);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
 .chart h4{margin:0 0 4px;font:600 16px var(--sans)}
-.chart svg{display:block;width:100%;height:150px}
+.chart svg{display:block;width:100%;height:auto}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-bottom:14px}
+.charts .chart{margin:0}
 .chart text{fill:var(--ink-2);font:13px var(--sans)}
 .forms{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 22px}
 .card{background:var(--stone);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -186,7 +189,8 @@ aside h3{margin:4px 0 10px;font-size:19px}
 .ev{display:grid;grid-template-columns:110px 1fr auto;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);align-items:baseline}
 .ev .tm{font-variant-numeric:tabular-nums;color:var(--ink-2)}
 .ev .ti{font-family:var(--serif);font-size:17px}
-.ev.flex .ti::after{content:" (flexible)";font:14px var(--sans);color:var(--ink-3)}
+.flexchip{cursor:pointer;background:transparent;font:inherit;font-size:13px}
+.flexchip.flex{border-style:dashed;color:var(--lichen);border-color:var(--lichen)}
 .ev.cancelled .ti{text-decoration:line-through;color:var(--ink-3)}
 .by-chip{font-size:13px;border-radius:10px;padding:1px 8px;border:1px solid var(--line-2);color:var(--ink-2);white-space:nowrap}
 .by-chip.inh{border-color:var(--rt-pydantic-ai);color:var(--rt-pydantic-ai)}
@@ -386,11 +390,12 @@ const timers = {};
 function soon(key, fn, ms = 250) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); }
 
 // ------------------------------------------------------------------------------------- state
-let ST = {}, THREADS = [], CUR = null, MSGS = [], DOMAINS = [], DOM = null, RECS = [], PROPOSED = [];
+let ST = {}, THREADS = [], CUR = null, DRAFT = false, MSGS = [], DOMAINS = [], DOM = null, RECS = [], PROPOSED = [];
 let WORLD = [], CAPS = [], RESPS = [], MISSIONS = [], APPROVALS = [], KILLREP = null, VIEW = "presence";
 const MEV = new Map();     // mission_id -> [events]
 const VIS = new Map();     // session_id -> {runtime, mission, arrived, left, last}
 const MOBJ = new Map();    // mission_id -> objective
+const MSG2MIS = new Map(); // owner message id -> the mission it created (from mission.created context or the POST reply)
 const CHANGES = [];        // recent world.changed events
 const MARKS = new Map();   // organ:item -> {actor, at}
 let lastSeq = 0;
@@ -406,21 +411,24 @@ function argsText(p) {
 function line(e) {
   const d = e.data || {};
   switch (e.kind) {
-    case "session.issued": return {k: "arrived", t: (d.runtime || "an inhabitant") + " " + short(e.session_id) + " was summoned"};
+    case "habitat.note": return d.runtime && /summon/i.test(d.message || "") ? {k: "summoning", t: "the habitat called on the " + d.runtime + " runtime" + (d.attempt > 1 ? " (attempt " + d.attempt + ")" : "")} : null;
+    case "approval.granted": return {k: "you allowed", t: (d.capability || "the request") + ", once", cls: "ok"};
+    case "approval.denied": return {k: "you refused", t: d.capability || "the request", cls: "refused"};
+    case "session.issued": return {k: "arrived", t: (d.runtime || "an inhabitant") + " " + short(e.session_id) + (d.model ? ", thinking with " + d.model : "")};
     case "session.rejected": return {k: "turned away", t: d.reason, cls: "refused"};
     case "session.revoked": return {k: "sent away", t: d.reason, cls: "refused"};
     case "session.exited": return {k: "left", t: "the inhabitant left"};
     case "memory.served": return {k: "recalled", t: arr(d.record_ids).length + " records from what the habitat holds"};
-    case "capability.requested": return {k: "asked", t: d.capability + (d.args_preview ? " (" + argsText(d.args_preview) + ")" : "")};
-    case "capability.denied": return {k: "refused", t: d.capability + ": " + (d.reason || "") + (d.rule ? " [rule " + d.rule + "]" : ""), cls: "refused"};
-    case "capability.completed": return {k: "done", t: d.capability, cls: "ok"};
-    case "capability.failed": return {k: "failed", t: d.capability + ": " + (d.error || ""), cls: "refused"};
-    case "capability.cancelled": return {k: "cancelled", t: d.capability, cls: "refused"};
+    case "capability.requested": return {k: "asked", t: capText(d.capability) + (d.args_preview && argsText(d.args_preview) ? " (" + clip(argsText(d.args_preview), 140) + ")" : ""), call: d.call_id};
+    case "capability.denied": return {k: "refused", t: capText(d.capability) + ": " + (d.reason || "") + (d.rule ? " [rule " + d.rule + "]" : ""), cls: "refused", call: d.call_id};
+    case "capability.completed": return {k: "done", t: capText(d.capability), cls: "ok", call: d.call_id};
+    case "capability.failed": return {k: "failed", t: capText(d.capability) + ": " + (d.error || ""), cls: "refused", call: d.call_id};
+    case "capability.cancelled": return {k: "cancelled", t: capText(d.capability), cls: "refused", call: d.call_id};
     case "inference.settled": return {k: "thought", t: "one model call, " + usd(d.cost_usd) + (d.latency_ms ? ", " + (d.latency_ms / 1000).toFixed(1) + " s" : "")};
     case "inference.refused": return {k: "refused", t: "model call: " + (d.reason || "") + (d.rule ? " [rule " + d.rule + "]" : ""), cls: "refused"};
     case "approval.requested": return {k: "needs you", t: "asked your approval for " + d.capability, cls: "need"};
-    case "approval.used": return {k: "approved", t: "used your approval once", cls: "ok"};
-    case "world.changed": return {k: "changed", t: (d.organ || "") + ": " + (d.change || "") + (d.simulated ? " (simulated)" : ""), cls: "ok"};
+    case "approval.used": return {k: "carried out", t: "your approval, used once" + (d.outcome ? ": " + d.outcome : ""), cls: "ok"};
+    case "world.changed": return {k: "changed", t: changeText(d), cls: "ok"};
     case "memory.proposed": return {k: "proposed", t: "an interpretation: " + (d.statement || "")};
     case "flag.raised": return {k: "flagged", t: d.description || d.kind};
     case "mission.blocked": return {k: "blocked", t: d.reason, cls: "refused"};
@@ -430,11 +438,25 @@ function line(e) {
   }
 }
 
+// which item a world.changed is about (organs name it differently: event_id, task_id, device, id)
+const itemKey = det => { det = det || {}; return det.event_id || det.task_id || det.device || det.id || det.path || ""; };
+const pretty = s => String(s == null ? "" : s).replace(/[_-]/g, " ");
+function fmtVal(v) { return typeof v === "boolean" ? (v ? "on" : "off") : v == null ? "nothing" : typeof v === "object" ? JSON.stringify(v) : String(v); }
+function changeText(d) {
+  const det = d.detail || {}, what = pretty(d.change);
+  let t = (d.organ || "") + ": " + (det.device && det.setting ? "" : what);
+  if (det.title) t += " '" + det.title + "'";
+  if (det.device) t += det.setting === "on" ? pretty(det.device) + " turned " + fmtVal(det.to)
+    : det.setting ? pretty(det.device) + " " + pretty(det.setting) + " " + fmtVal(det.from) + " to " + fmtVal(det.to) : " " + pretty(det.device);
+  if (d.organ === "calendar" && det.from && det.to) t += ", from " + when(det.from) + " to " + when(det.to);
+  if (det.filename) t += " " + det.filename + (det.added != null ? ", " + det.added + " records" : "");
+  return t + (d.simulated ? " (simulated)" : "");
+}
 function ingest(e, live) {
   if (e.seq) lastSeq = Math.max(lastSeq, e.seq);
   const d = e.data || {};
   if (e.mission_id) { if (!MEV.has(e.mission_id)) MEV.set(e.mission_id, []); MEV.get(e.mission_id).push(e); }
-  if (e.kind === "mission.created" && e.mission_id) MOBJ.set(e.mission_id, d.objective || d.responsibility || "");
+  if (e.kind === "mission.created" && e.mission_id) { MOBJ.set(e.mission_id, d.objective || d.responsibility || ""); const mid = (d.context || {}).message_id; if (mid) MSG2MIS.set(mid, e.mission_id); }
   if (e.session_id) {
     let v = VIS.get(e.session_id);
     // a session is present only between session.issued and its exit/revocation; one seen only by its words has left
@@ -446,16 +468,16 @@ function ingest(e, live) {
   }
   if (e.kind === "kill.completed") { KILLREP = Object.assign({}, d, {ts: e.ts}); for (const v of VIS.values()) if (!v.left) v.left = e.ts; }
   if (e.kind === "world.changed") {
-    CHANGES.unshift(e); CHANGES.length = Math.min(CHANGES.length, 12);
-    const det = d.detail || {};
-    const key = d.organ + ":" + (det.id || det.device || "");
-    if (live) MARKS.set(key, {actor: e.actor, at: Date.now()});
+    // seeding and the simulation's own drift are background, not changes anyone made
+    if (!/^(seeded|drift)$/.test(d.change || "")) { CHANGES.unshift(e); CHANGES.length = Math.min(CHANGES.length, 12); }
+    if (live) MARKS.set(d.organ + ":" + itemKey(d.detail), {actor: e.actor, at: Date.now()});
   }
   if (!live) return;
   // refresh what the event touched, debounced
   const k = e.kind;
   if (k.startsWith("conversation.")) { soon("threads", loadThreads); if (CUR && d.thread_id === CUR.id) soon("thread", () => openThread(CUR.id, true)); }
-  if (k === "world.changed") soon("world", loadWorld);
+  if (k === "world.changed") { soon("world", loadWorld, d.change === "drift" ? 2000 : 250); if (d.organ === "life") soon("memory", loadMemory, 400); }
+  if (k === "capability.completed" && /^(vault_write_note|task_raise)$/.test(d.capability || "")) soon("world", loadWorld);
   if (k.startsWith("approval.")) soon("approvals", loadApprovals);
   if (k.startsWith("mission.") || k === "trigger.fired") soon("missions", loadCharges, 600);
   if (k.startsWith("memory.")) soon("memory", loadMemory, 400);
@@ -465,8 +487,12 @@ function ingest(e, live) {
 }
 
 // ------------------------------------------------------------------------------------- header / state
+let stateSeq = 0;
 async function loadState() {
-  const s = await api("/api/state"); if (!ok(s)) { $("#who").textContent = "The habitat is not answering."; return; }
+  const mine = ++stateSeq;
+  const s = await api("/api/state");
+  if (mine !== stateSeq) return;            // a newer read (e.g. after Stop) has already landed
+  if (!ok(s)) { $("#who").textContent = "The habitat is not answering."; return; }
   ST = s;
   const o = s.owner || {};
   $("#title").textContent = o.name ? o.name + "'s habitat" : "The habitat";
@@ -485,9 +511,13 @@ async function loadState() {
   renderStop(); renderWhoNext();
 }
 $("#stop").onclick = async () => {
-  if (document.body.classList.contains("stopped")) { await post("/api/kill/reset"); toast("Re-armed. Inhabitants may be summoned again."); }
-  else { const r = await post("/api/kill", {reason: "owner pressed Stop everything"}); if (ok(r)) { KILLREP = r; toast("Stopped. " + arr(r.sessions_revoked).length + " inhabitant(s) sent away."); } }
-  loadState();
+  const b = $("#stop"), stopping = !document.body.classList.contains("stopped");
+  b.disabled = true; b.textContent = stopping ? "Stopping..." : "Re-arming...";
+  stateSeq++;                                // any state read already in flight is now stale
+  if (!stopping) { const r = await post("/api/kill/reset"); toast(ok(r) ? "Re-armed. Inhabitants may be summoned again." : "Re-arm failed (" + r.__err + ")."); }
+  else { const r = await post("/api/kill", {reason: "owner pressed Stop everything"}); if (ok(r)) { KILLREP = r; toast("Stopped. " + arr(r.sessions_revoked).length + " inhabitant(s) sent away."); } else toast("Stop failed (" + r.__err + ")."); }
+  b.disabled = false;
+  await loadState();
 };
 function renderStop() {
   const stopped = !!(ST.kill && ST.kill.engaged), r = KILLREP;
@@ -506,11 +536,10 @@ function renderPresence() {
   const live = vis.filter(v => !v.left);
   $("#here").innerHTML = live.length ? live.map(v => visitorHtml(v, true)).join("") :
     '<div class="quiet-here">No one is inhabiting. The habitat holds everything until the next one is summoned.</div>';
-  $("#visitors").innerHTML = vis.filter(v => v.left).slice(0, 8).map(v => visitorHtml(v, false)).join("") || '<div class="empty">No inhabitant has been here yet.</div>';
+  $("#visitors").innerHTML = vis.filter(v => v.left).slice(0, 5).map(v => visitorHtml(v, false)).join("") || '<div class="empty">No inhabitant has been here yet.</div>';
   $("#changes").innerHTML = CHANGES.slice(0, 8).map(e => {
-    const d = e.data || {}, det = d.detail || {};
-    return '<div class="change"><b>' + esc(d.organ) + "</b> " + esc(String(d.change || "").replace(/[._]/g, " ")) + " " + esc(det.title || det.device || "") +
-      (d.simulated ? " (simulated)" : "") + "<br>by " + esc(actorText(e.actor)) + ", " + esc(when(e.ts)) + "</div>";
+    const d = e.data || {}, t = changeText(d);
+    return '<div class="change"><b>' + esc(d.organ) + "</b>" + esc(t.slice(String(d.organ || "").length + 1)) + "<br>by " + esc(actorText(e.actor)) + ", " + esc(when(e.ts)) + "</div>";
   }).join("") || '<div class="empty">Nothing has changed since you opened this.</div>';
   const pend = APPROVALS.filter(a => a.state === "pending");
   $("#waiting").innerHTML = pend.length ? '<div class="wait"><h3>Waiting for you</h3><p style="margin:0 0 8px">' + pend.length +
@@ -528,7 +557,8 @@ function visitorHtml(v, live) {
 async function loadThreads() {
   const t = await api("/api/threads");
   THREADS = ok(t) ? arr(t) : [];
-  if (!CUR && THREADS.length) { const c = THREADS.find(x => x.kind !== "notices") || THREADS[0]; openThread(c.id); }
+  // open the latest conversation; never open the notices thread on its own, so its unread mark stays meaningful
+  if (!CUR && !DRAFT) { const c = THREADS.find(x => x.kind !== "notices"); if (c) openThread(c.id); else { DRAFT = true; renderThread(); } }
   renderThreads();
 }
 function unread(t) { return t.last && t.last.role !== "owner" && (!seen[t.id] || seen[t.id] < t.updated_at) && !(CUR && CUR.id === t.id && VIEW === "presence"); }
@@ -544,11 +574,15 @@ function renderThreads() {
   $("#n-notices").textContent = n ? "new" : "";
   for (const b of document.querySelectorAll("#threads button")) b.onclick = () => openThread(b.dataset.t);
 }
+let openSeq = 0;
 async function openThread(id, quiet) {
+  const mine = ++openSeq;
   const r = await api("/api/threads/" + encodeURIComponent(id));
+  if (mine !== openSeq) return;              // a later open (or a just-started thread) wins
   if (!ok(r)) { if (!quiet) toast("That thread could not be opened."); return; }
   const changed = !CUR || CUR.id !== id;
   CUR = r.thread; MSGS = arr(r.messages);
+  for (const m of MSGS) if (m.role === "owner" && !m.mission_id && MSG2MIS.has(m.id)) m.mission_id = MSG2MIS.get(m.id);
   if (VIEW === "presence") { seen[id] = CUR.updated_at || new Date().toISOString(); localStorage.setItem("habitat.seen", JSON.stringify(seen)); }
   // fetch the events of missions we have not seen (history from before this page opened)
   const need = [...new Set(MSGS.filter(m => m.role === "owner" && m.mission_id && !MEV.has(m.mission_id)).map(m => m.mission_id))].slice(-6);
@@ -565,23 +599,47 @@ function renderWhoNext() {
     if (!ok(r)) toast("The habitat did not accept that runtime choice."); await loadState();
   };
 }
+// what a capability call means, in the owner's words; unknown names are shown as they are
+const CAP_WORDS = {orient: "read its mission and your context", memory_search: "searched what the habitat holds about you", memory_get: "read a record about you",
+  life_timeline: "looked at your personal records over time", calendar_list: "looked at your calendar", calendar_add: "added to your calendar", calendar_move: "moved an event",
+  calendar_cancel: "cancelled an event", task_list: "looked at your tasks", task_add: "added a task", task_update: "updated a task", task_raise: "raised a task for you",
+  home_state: "looked at the home (simulated)", home_set: "changed a device (simulated)", say: "spoke to you", report: "reported back", remember: "proposed an interpretation",
+  flag: "flagged something", checkpoint: "noted its progress", conversation_history: "re-read the conversation", vault_search: "searched the vault", vault_read: "read a vault note",
+  vault_write_note: "wrote a vault note", web_search: "searched the web (fixture)", web_fetch: "fetched a web page (fixture)", source_read: "read the source"};
+const capText = c => (CAP_WORDS[c] ? CAP_WORDS[c] + " [" + c + "]" : c || "");
+const clip = (s, n) => { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + "..." : s; };
 function doingHtml(mid, live) {
   const evs = MEV.get(mid) || [];
-  const lines = evs.map(line).filter(Boolean);
+  // one line per call: a request becomes "used" when it completes, or is replaced by its refusal
+  const lines = [], byCall = new Map();
+  for (const e of evs) {
+    const l = line(e); if (!l) continue;
+    const prior = l.call && byCall.get(l.call);
+    if (prior && e.kind === "capability.completed") { prior.k = "used"; prior.cls = "ok"; continue; }
+    if (prior && /^capability\.(denied|failed|cancelled)$/.test(e.kind)) { Object.assign(prior, l); continue; }
+    if (l.call && e.kind === "capability.requested") byCall.set(l.call, l);
+    lines.push(l);
+  }
   if (!lines.length && !live) return "";
   const issued = evs.find(e => e.kind === "session.issued");
   const rt = issued ? (issued.data || {}).runtime : "";
   const cost = evs.filter(e => e.kind === "inference.settled").reduce((s, e) => s + (Number((e.data || {}).cost_usd) || 0), 0);
-  const refused = lines.filter(l => l.cls === "refused").length, need = lines.some(l => l.cls === "need");
+  const refused = lines.filter(l => l.cls === "refused" && l.call).length, need = lines.some(l => l.cls === "need");
   const last = lines[lines.length - 1];
   const sum = live ? (rt ? rt + " is here: " : "Summoning an inhabitant") + (last && rt ? last.k + " " + last.t : "")
-    : "What " + (rt || "the inhabitant") + " did: " + lines.filter(l => l.k === "asked").length + " action(s)" + (refused ? ", " + refused + " refused" : "") + (need ? ", asked for your approval" : "") + (cost ? ", " + usd(cost) : "");
+    : "What " + (rt || "the inhabitant") + " did: " + lines.filter(l => l.call).length + " action(s)" + (refused ? ", " + refused + " refused" : "") + (need ? ", asked for your approval" : "") + (cost ? ", " + usd(cost) : "");
   return '<details class="doing' + (live ? " live" : "") + '" data-rt="' + esc(rt) + '" data-m="' + esc(mid) + '"' + (live || OPEN.has(mid) ? " open" : "") + "><summary>" + esc(sum) + "</summary><ol>" +
     lines.map(l => '<li class="' + (l.cls || "") + '"><span class="k">' + esc(l.k) + "</span> " + esc(l.t) + "</li>").join("") + "</ol></details>";
 }
 const OPEN = new Set();
 function renderThread(scroll) {
-  if (!CUR) { $("#msgs").innerHTML = '<div class="empty">Choose or start a thread.</div>'; return; }
+  if (!CUR) {
+    $("#thread-title").textContent = "A new conversation";
+    $("#thread-sub").textContent = "Say something. The habitat records it and summons an inhabitant to answer; the thread stays here whoever answers.";
+    $("#compose").style.display = "";
+    $("#msgs").innerHTML = '<div class="empty">Nothing said yet.</div>';
+    return;
+  }
   const notices = CUR.kind === "notices";
   $("#thread-title").textContent = notices ? "Said unprompted" : (CUR.title || "Conversation");
   $("#thread-sub").textContent = notices ? "Things inhabitants said on their own initiative, while doing the habitat's work." :
@@ -589,7 +647,7 @@ function renderThread(scroll) {
   $("#compose").style.display = notices ? "none" : "";
   const box = $("#msgs"), sc = $("#view"), atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
   let h = "", prevRt = null;
-  const answered = new Set(MSGS.filter(m => m.role === "inhabitant").map(m => m.mission_id));
+  const answered = new Set(MSGS.filter(m => m.role !== "owner").map(m => m.mission_id));
   for (const m of MSGS) {
     if (m.role === "inhabitant") {
       if (prevRt && m.runtime && m.runtime !== prevRt) h += '<div class="handover" data-rt="' + esc(m.runtime) + '"><span><span class="rt">' + esc(m.runtime) + "</span> is answering now; same thread, same habitat</span></div>";
@@ -604,7 +662,7 @@ function renderThread(scroll) {
         const ended = answered.has(m.mission_id) || evs.some(e => /^(mission\.(completed|failed|blocked)|session\.exited|kill\.)/.test(e.kind));
         h += doingHtml(m.mission_id, !ended && !(ST.kill && ST.kill.engaged));
       }
-    } else h += '<div class="msg habitat">' + esc(m.text) + "</div>";
+    } else h += '<div class="msg habitat"><div class="by">The habitat itself, ' + esc(when(m.ts)) + "</div>" + esc(m.text) + "</div>";
   }
   box.innerHTML = h || '<div class="empty">' + (notices ? "No inhabitant has said anything unprompted yet." : "Nothing said yet. Write below; an inhabitant is summoned for each turn.") + "</div>";
   for (const d of box.querySelectorAll("details.doing")) d.ontoggle = () => { if (d.open) OPEN.add(d.dataset.m); else OPEN.delete(d.dataset.m); };
@@ -612,17 +670,23 @@ function renderThread(scroll) {
 }
 $("#compose").onsubmit = async ev => {
   ev.preventDefault();
-  const t = $("#say").value.trim(); if (!t || !CUR) return;
+  const t = $("#say").value.trim(); if (!t) return;
   $("#say").value = "";
+  if (!CUR || CUR.kind === "notices") {
+    const th = await post("/api/threads", {title: t.length > 48 ? t.slice(0, 45) + "..." : t});
+    if (!ok(th)) { toast("A conversation could not be started."); $("#say").value = t; return; }
+    CUR = th; DRAFT = false; MSGS = [];
+  }
   const r = await post("/api/threads/" + encodeURIComponent(CUR.id) + "/messages", {text: t});
   if (!ok(r)) { toast("The message was not recorded."); $("#say").value = t; return; }
   if (r.mission_id && !MEV.has(r.mission_id)) MEV.set(r.mission_id, []);
-  await openThread(CUR.id, true); $("#view").scrollTop = 1e9;
+  if (r.mission_id && r.message) MSG2MIS.set(r.message.id, r.mission_id);
+  await openThread(CUR.id, true); loadThreads(); $("#view").scrollTop = 1e9;
 };
 $("#say").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#compose").requestSubmit(); } });
 $("#new-thread").onclick = async () => {
-  const r = await post("/api/threads", {title: "New conversation"});
-  if (ok(r)) { await loadThreads(); openThread(r.id); } else toast("A new thread could not be started.");
+  // a thread is created by its first message, so an empty one never lingers in the list
+  CUR = null; DRAFT = true; MSGS = []; renderThread(); renderThreads(); $("#say").focus();
 };
 
 // ------------------------------------------------------------------------------------- understanding
@@ -668,39 +732,59 @@ async function loadDomain(dom) {
   for (const x of shown) {
     const v = arr(x.tags).find(t => /^value:/.test(t));
     if (x.kind === "observation" && v && !isNaN(parseFloat(v.slice(6)))) {
-      if (!series.has(x.subject)) series.set(x.subject, {unit: (arr(x.tags).find(t => /^unit:/.test(t)) || "").slice(5), pts: [], ids: new Set()});
-      const s = series.get(x.subject); s.pts.push([new Date(x.occurred_at || x.valid_from), parseFloat(v.slice(6))]); s.ids.add(x.id);
+      // one series per metric (tag metric:<name>); records without one are grouped by their subject
+      const metric = (arr(x.tags).find(t => /^metric:/.test(t)) || "").slice(7) || x.subject;
+      if (!series.has(metric)) series.set(metric, {unit: (arr(x.tags).find(t => /^unit:/.test(t)) || "").slice(5), pts: [], ids: new Set()});
+      const s = series.get(metric); s.pts.push([recDay(x), parseFloat(v.slice(6))]); s.ids.add(x.id);
     }
   }
   const charted = new Set();
   let ch = "";
-  for (const [subj, s] of series) if (s.pts.length >= 3) { ch += chartHtml(subj, s); s.ids.forEach(i => charted.add(i)); }
-  $("#charts").innerHTML = ch;
+  for (const [subj, s] of [...series].sort((a, b) => b[1].pts.length - a[1].pts.length)) if (s.pts.length >= 3) { ch += chartHtml(subj, s); s.ids.forEach(i => charted.add(i)); }
+  $("#charts").innerHTML = ch ? '<div class="charts">' + ch + "</div>" : "";
   const rest = shown.filter(x => !charted.has(x.id));
   const hidden = shown.length - rest.length;
   $("#records").innerHTML = (rest.map(x => recHtml(x, supers)).join("") || (hidden ? "" : '<div class="empty">Nothing in ' + esc(dom) + " yet.</div>")) +
     (hidden ? '<details class="more"><summary>The ' + hidden + " observations behind the chart</summary>" + shown.filter(x => charted.has(x.id)).map(x => recHtml(x, supers)).join("") + "</details>" : "");
   bindRecs($("#records"));
 }
+// Day-level personal records are stored at midnight UTC (or carry a date: tag): show them as that calendar day,
+// not shifted into the evening before by the local time zone.
+function dayIso(r) {
+  const tag = (arr(r.tags).find(t => /^date:\d{4}-\d\d-\d\d$/.test(t)) || "").slice(5);
+  return tag || (/T00:00:00(\.0+)?(Z|\+00:00)$/.test(r.occurred_at || "") ? r.occurred_at.slice(0, 10) : "");
+}
+function recDay(r) {
+  const iso = dayIso(r);
+  if (iso) { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); }
+  return new Date(r.occurred_at || r.valid_from);
+}
+function recWhen(r) {
+  if (!dayIso(r)) return when(r.occurred_at || r.valid_from);
+  const d = recDay(r), days = Math.round((new Date().setHours(0, 0, 0, 0) - d) / DAY);
+  return days === 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString("en-GB", {weekday: days < 7 ? "short" : undefined, day: "numeric", month: "short", year: days > 300 ? "numeric" : undefined});
+}
 function chartHtml(subj, s) {
-  const pts = s.pts.sort((a, b) => a[0] - b[0]), W = 640, H = 150, L = 44, R = 10, T = 12, B = 26;
+  const pts = s.pts.sort((a, b) => a[0] - b[0]), W = 520, H = 170, L = 44, R = 10, T = 12, B = 26;
   const ys = pts.map(p => p[1]); let lo = Math.min(...ys), hi = Math.max(...ys); const padv = (hi - lo) * 0.15 || 1; lo -= padv; hi += padv;
   const t0 = +pts[0][0], t1 = +pts[pts.length - 1][0] || t0 + 1;
   const X = t => L + (W - L - R) * ((+t - t0) / ((t1 - t0) || 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
   const path = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1)).join(" ");
-  const fmt = v => Math.abs(v) >= 100 ? Math.round(v) : v.toFixed(1);
+  // clock_hours are times of day (23.6 = 23:36, 25.1 = 01:06 the next morning)
+  const clock = s.unit === "clock_hours";
+  const fmt = v => clock ? (() => { const m = Math.round((((v % 24) + 24) % 24) * 60); return pad(Math.floor(m / 60) % 24) + ":" + pad(m % 60); })() : Math.abs(v) >= 100 ? Math.round(v) : v.toFixed(1);
   const label = subj.replace(/[:\-_]/g, " ");
-  return '<div class="chart"><h4>' + esc(label) + (s.unit && s.unit !== label ? " (" + esc(s.unit) + ")" : "") + ", " + pts.length + " readings, average " + fmt(mean) + '</h4><svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(label) + ' over time">' +
+  return '<div class="chart"><h4>' + esc(label) + (s.unit && !clock && !label.includes(s.unit) ? " (" + esc(pretty(s.unit)) + ")" : "") + ", " + pts.length + " readings, average " + fmt(mean) + '</h4><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + ' over time">' +
     '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(mean) + '" y2="' + Y(mean) + '" stroke="#5a6b82" stroke-dasharray="4 4"/>' +
     '<text x="4" y="' + (Y(hi - padv) + 4) + '">' + fmt(hi - padv) + '</text><text x="4" y="' + (Y(lo + padv) + 4) + '">' + fmt(lo + padv) + "</text>" +
     '<path d="' + path + '" fill="none" stroke="#efe9dd" stroke-width="2" vector-effect="non-scaling-stroke"/>' +
-    pts.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.5" fill="#9fd0ad"><title>' + esc(p[0].toLocaleDateString("en-GB") + ": " + p[1]) + "</title></circle>").join("") +
+    pts.map(p => '<circle cx="' + X(p[0]).toFixed(1) + '" cy="' + Y(p[1]).toFixed(1) + '" r="3.5" fill="#9fd0ad"><title>' + esc(p[0].toLocaleDateString("en-GB") + ": " + fmt(p[1])) + "</title></circle>").join("") +
     '<text x="' + L + '" y="' + (H - 6) + '">' + esc(pts[0][0].toLocaleDateString("en-GB", {day: "numeric", month: "short"})) + '</text><text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">' +
     esc(pts[pts.length - 1][0].toLocaleDateString("en-GB", {day: "numeric", month: "short"})) + "</text></svg></div>";
 }
-function confHtml(c) {
-  if (c == null) return "";
+function confHtml(c, kind) {
+  if (c == null || kind === "self_report") return "";
   const n = Math.round(Number(c) * 5);
   return '<span title="confidence ' + Number(c).toFixed(2) + '">confidence <span class="conf">' + [0, 1, 2, 3, 4].map(i => "<i class='" + (i < n ? "on" : "") + "'></i>").join("") + "</span></span>";
 }
@@ -716,7 +800,7 @@ function recHtml(r, supers) {
   const proposed = r.status === "proposed";
   const prev = supers.filter(s => s.superseded_by === r.id);
   return '<div class="rec k-' + esc(r.kind) + (proposed ? " proposed" : "") + '" data-id="' + esc(r.id) + '"><div class="st">' + esc(r.statement) + '</div><div class="meta"><span class="kindname">' +
-    esc(kn) + (proposed ? ", proposed" : "") + "</span><span>from " + esc(sourceText(r.source)) + "</span><span>" + esc(when(r.occurred_at || r.valid_from)) + "</span>" + confHtml(r.confidence) +
+    esc(kn) + (proposed ? ", proposed" : "") + "</span><span>from " + esc(sourceText(r.source)) + "</span><span>" + esc(recWhen(r)) + "</span>" + confHtml(r.confidence, r.kind) +
     (arr(r.evidence_refs).length ? "<span>evidence: " + esc(arr(r.evidence_refs).join(", ")) + "</span>" : "") +
     '<span class="acts">' + (proposed ? '<button class="btn primary" data-a="accept" type="button">Accept</button><button class="btn" data-a="reject" type="button">Reject</button>'
       : '<button class="btn quiet" data-a="retract" type="button" title="Withdraw this record; it stays in history">Retract</button>') + "</span></div>" +
@@ -761,123 +845,168 @@ async function loadWorld() {
   WORLD = ok(w) ? arr(w.organs) : [];
   renderWorld();
 }
-const findAct = (o, re) => Object.keys(o.owner_actions || {}).find(k => re.test(k));
+const has = (o, a) => !!(o.owner_actions || {})[a];
+function errText(r) { try { return JSON.parse(r.__body).error || r.__body; } catch (e) { return r.__body || ""; } }
 async function act(organ, action, args) {
   const r = await post("/api/world/" + encodeURIComponent(organ) + "/" + encodeURIComponent(action), args);
-  if (!ok(r)) toast("The " + organ + " did not accept that (" + (r.__err || "no answer") + "). " + (r.__body || "").slice(0, 120));
+  if (!ok(r)) toast("Not done: " + (errText(r) || "the habitat did not answer").slice(0, 160));
   loadWorld();
+  return ok(r);
 }
+const doAttr = (action, args) => " data-do='" + esc(JSON.stringify({a: action, args})) + "'";
 function mark(organ, id) {
   const m = MARKS.get(organ + ":" + id);
   if (!m || Date.now() - m.at > 8000) return {cls: "", txt: ""};
   return {cls: " flash", txt: ' <span class="changed-by">changed by ' + esc(actorText(m.actor)) + " just now</span>"};
 }
 function byChip(by) {
-  if (!by) return "";
+  if (!by || by === "habitat" || by === "seed") return by ? '<span class="by-chip">' + esc(by === "seed" ? "sample data" : "the habitat") + "</span>" : "";
   return by === "owner" ? '<span class="by-chip">you</span>' : '<span class="by-chip inh" title="' + esc(by) + '">' + esc(by.startsWith("inhabitant:") ? actorText(by) : by) + "</span>";
 }
+const ORGAN_ORDER = ["calendar", "tasks", "home", "life", "vault"];
 function renderWorld() {
   if (!WORLD.length) { $("#organs").innerHTML = '<div class="empty">No organs are attached yet: the habitat cannot see your calendar, tasks or home.</div>'; return; }
-  $("#organs").innerHTML = WORLD.map(o => {
-    const body = o.name === "calendar" ? calendarHtml(o) : o.name === "tasks" ? tasksHtml(o) : o.name === "home" ? homeHtml(o) : o.name === "vault" ? vaultHtml(o) : genericHtml(o);
+  const rank = o => { const i = ORGAN_ORDER.indexOf(o.name); return i < 0 ? 99 : i; };
+  $("#organs").innerHTML = [...WORLD].sort((a, b) => rank(a) - rank(b)).map(o => {
+    const body = o.name === "calendar" ? calendarHtml(o) : o.name === "tasks" ? tasksHtml(o) : o.name === "home" ? homeHtml(o) :
+      o.name === "vault" ? vaultHtml(o) : o.name === "life" ? lifeHtml(o) : genericHtml(o);
     return '<div class="organ' + (o.simulated ? " sim" : "") + '" data-o="' + esc(o.name) + '"><h3><span>' + esc(o.title || o.name) + "</span>" + (o.simulated ? '<span class="simlabel">SIMULATED</span>' : "") +
       "</h3><p>" + esc(o.description || "") + "</p>" + body + otherActions(o) + "</div>";
   }).join("");
   bindWorld();
 }
+const localDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const todayIso = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 function calendarHtml(o) {
-  const evs = arr((o.state || {}).events).slice().sort((a, b) => (a.start || "").localeCompare(b.start || ""));
-  if (!evs.length) return '<div class="empty">No events in the next ' + ((o.state || {}).horizon_days || 7) + " days.</div>";
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const st = o.state || {}, today = localDay(new Date()), until = new Date(+today + 8 * DAY);
+  const all = arr(st.events).slice().sort((a, b) => new Date(a.start) - new Date(b.start));
+  const evs = all.filter(e => new Date(e.end || e.start) >= today && new Date(e.start) < until);
+  const later = all.filter(e => new Date(e.start) >= until && e.status !== "cancelled").length;
   let h = "", cur = "";
   for (const e of evs) {
     const s = new Date(e.start), en = e.end ? new Date(e.end) : null;
-    if (en && en < today) continue;
-    const dd = Math.round((new Date(s.getFullYear(), s.getMonth(), s.getDate()) - today) / DAY);
+    const dd = Math.round((localDay(s) - today) / DAY);
     const dl = dd === 0 ? "Today" : dd === 1 ? "Tomorrow" : s.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "short"});
     if (dl !== cur) { h += '<div class="day">' + esc(dl) + "</div>"; cur = dl; }
-    const m = mark("calendar", e.id);
-    h += '<div class="ev' + (e.flexible ? " flex" : "") + (e.status === "cancelled" ? " cancelled" : "") + m.cls + '"><span class="tm">' + hm(s) + (en ? "-" + hm(en) : "") + '</span><span class="ti">' + esc(e.title) +
-      (e.location ? ' <span class="muted" style="font:14px var(--sans)">' + esc(e.location) + "</span>" : "") + m.txt + "</span>" + byChip(e.created_by) + "</div>";
+    const m = mark("calendar", e.id), cancelled = e.status === "cancelled";
+    const flexBtn = has(o, "set_flexible") && !cancelled ? '<button type="button" class="by-chip flexchip' + (e.flexible ? " flex" : "") + '" title="Flexible events may be moved by an inhabitant within its grant; fixed ones only by you. Click to change."' +
+      doAttr("set_flexible", {event_id: e.id, flexible: !e.flexible}) + ">" + (e.flexible ? "flexible" : "fixed") + "</button>" : '<span class="by-chip">' + (e.flexible ? "flexible" : "fixed") + "</span>";
+    h += '<div class="ev' + (cancelled ? " cancelled" : "") + m.cls + '"><span class="tm">' + hm(s) + (en ? "-" + hm(en) : "") + '</span><span class="ti">' + esc(e.title) +
+      (e.location ? ' <span class="muted" style="font:14px var(--sans)">' + esc(e.location) + "</span>" : "") + (cancelled ? ' <span class="muted" style="font:14px var(--sans)">cancelled</span>' : "") + m.txt +
+      '</span><span class="row" style="margin:0;flex-wrap:nowrap">' + flexBtn + byChip(e.created_by) + "</span></div>";
   }
+  h = h || '<div class="empty">Nothing in the next seven days.</div>';
+  if (later) h += '<div class="muted" style="font-size:15px;margin-top:6px">' + later + " more event(s) later in the next " + (st.horizon_days || "") + " days.</div>";
+  if (has(o, "add")) h += '<form class="row" data-cal-add style="margin-top:10px"><input type="text" name="title" placeholder="A new event" required style="flex:1;min-width:160px">' +
+    '<input type="datetime-local" name="start" required aria-label="Starts"><select name="mins" aria-label="Length"><option value="30">30 min</option><option value="60" selected>1 h</option><option value="90">1.5 h</option><option value="120">2 h</option></select>' +
+    '<label><input type="checkbox" name="flexible" checked> flexible</label><button class="btn" type="submit">Add event</button></form>';
   return h;
 }
 function tasksHtml(o) {
-  const ts = arr((o.state || {}).tasks), now = new Date().toISOString();
-  const order = t => t.status === "open" ? (t.due && t.due < now ? 0 : 1) : 2;
-  const sorted = ts.filter(t => t.status !== "dropped").sort((a, b) => order(a) - order(b) || (a.due || "z").localeCompare(b.due || "z"));
-  const add = findAct(o, /^(add|create)/), done = findAct(o, /(complete|done|finish)/), reopen = findAct(o, /(reopen|undo)/);
-  let h = sorted.map(t => {
-    const over = t.status === "open" && t.due && t.due < now, m = mark("tasks", t.id);
-    return '<div class="task' + (t.status === "done" ? " done" : "") + m.cls + '"><input type="checkbox" data-task="' + esc(t.id) + '" aria-label="Done: ' + esc(t.title) + '"' + (t.status === "done" ? " checked" : "") +
-      ((t.status === "done" ? !reopen : !done) ? " disabled" : "") + '><div><div class="ti">' + esc(t.title) + m.txt + '</div><div class="due' + (over ? " over" : "") + '">' +
-      (t.due ? (over ? "overdue, was due " : "due ") + esc(when(t.due)) : "no due date") + "</div></div>" + byChip(t.created_by) + "</div>";
+  const ts = arr((o.state || {}).tasks), today = todayIso();
+  const overdue = t => t.status === "open" && t.due && String(t.due).slice(0, 10) < today;
+  const order = t => t.status === "open" ? (overdue(t) ? 0 : 1) : 2;
+  const sorted = ts.filter(t => t.status !== "dropped").sort((a, b) => order(a) - order(b) || (a.due || "z").localeCompare(b.due || "z") || (a.priority || 9) - (b.priority || 9));
+  const shown = sorted.filter(t => t.status !== "done").concat(sorted.filter(t => t.status === "done").slice(0, 4));
+  const dueText = t => { if (!t.due) return "no due date"; const d = String(t.due).slice(0, 10); const [y, mo, da] = d.split("-").map(Number);
+    const n = Math.round((new Date(y, mo - 1, da) - localDay(new Date())) / DAY);
+    return (overdue(t) ? "overdue, was due " : "due ") + (n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : new Date(y, mo - 1, da).toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short"})); };
+  let h = shown.map(t => {
+    const m = mark("tasks", t.id), done = t.status === "done";
+    const can = done ? has(o, "update") : has(o, "complete");
+    return '<div class="task' + (done ? " done" : "") + m.cls + '"><input type="checkbox" aria-label="Done: ' + esc(t.title) + '"' + (done ? " checked" : "") + (can ? "" : " disabled") +
+      doAttr(done ? "update" : "complete", done ? {task_id: t.id, status: "open"} : {task_id: t.id}) + '><div><div class="ti">' + esc(t.title) + (t.priority === 1 ? ' <span class="by-chip" style="border-color:var(--amber);color:var(--amber)">important</span>' : "") + m.txt +
+      '</div><div class="due' + (overdue(t) ? " over" : "") + '">' + esc(dueText(t)) + "</div></div>" + byChip(t.created_by) + "</div>";
   }).join("") || '<div class="empty">No tasks.</div>';
-  if (add) h += '<form class="row" data-add="' + esc(add) + '" style="margin-top:10px"><input type="text" name="title" placeholder="A new task" required style="flex:1"><input type="date" name="due" aria-label="Due date"><button class="btn" type="submit">Add task</button></form>';
+  const doneCount = sorted.filter(t => t.status === "done").length;
+  if (doneCount > 4) h += '<div class="muted" style="font-size:15px;margin-top:4px">' + (doneCount - 4) + " older done task(s) not shown.</div>";
+  if (has(o, "add")) h += '<form class="row" data-task-add style="margin-top:10px"><input type="text" name="title" placeholder="A new task" required style="flex:1"><input type="date" name="due" aria-label="Due date"><button class="btn" type="submit">Add task</button></form>';
   return h;
 }
 function devState(d) {
   const s = d.state || {};
   switch (d.kind) {
     case "light": return s.on ? "on" + (s.brightness != null ? ", " + s.brightness + "%" : "") : "off";
-    case "thermostat": return "set to " + s.target_c + " C" + (s.current_c != null ? ", now " + s.current_c + " C" : "") + (s.mode ? ", " + s.mode : "");
+    case "thermostat": return "set to " + s.target_c + " °C" + (s.current_c != null ? ", now " + s.current_c + " °C" : "") + (s.mode ? ", " + s.mode : "");
     case "blind": return (s.position != null ? s.position + "% open" : JSON.stringify(s));
     case "lock": return s.locked ? "locked" : "unlocked";
-    case "speaker": return s.playing ? "playing, volume " + s.volume : "silent";
-    default: return Object.entries(s).map(([k, v]) => k.replace(/_/g, " ") + " " + v).join(", ");
+    case "speaker": return s.playing ? "playing" + (s.source && s.source !== "off" ? " " + s.source : "") + ", volume " + s.volume : "silent";
+    case "sensor": return Object.entries(s).map(([k, v]) => k === "temperature_c" ? v + " °C" : k === "occupied" ? (v ? "someone there" : "empty") : k === "door_open" ? (v ? "door open" : "door shut") : pretty(k) + " " + v).join(", ");
+    default: return Object.entries(s).map(([k, v]) => pretty(k) + " " + v).join(", ");
   }
 }
 function homeHtml(o) {
-  const st = o.state || {}, set = findAct(o, /set|device|toggle/);
-  let h = '<p style="margin:0 0 8px;font-size:15px">These devices exist only inside the habitat; their state changes when you or an inhabitant act.</p>';
-  h += arr(st.rooms).map(r => '<div class="room"><h4>' + esc(r.name) + "</h4>" + arr(r.devices).map(d => {
+  const st = o.state || {}, can = has(o, "set");
+  const set = (d, setting, value, label, aria) => '<button class="btn" type="button"' + (aria ? ' aria-label="' + esc(aria) + '"' : "") + doAttr("set", {device: d.id, setting, value}) + ">" + esc(label) + "</button>";
+  let h = "";
+  const scenes = (((((o.owner_actions || {}).scene || {}).args || {}).properties || {}).name || {}).enum;
+  if (arr(scenes).length) h += '<div class="row"><span class="muted">Scenes:</span>' + scenes.map(n => '<button class="btn" type="button"' + doAttr("scene", {name: n}) + ">" + esc(pretty(n)) + "</button>").join("") + "</div>";
+  h += arr(st.rooms).map(r => '<div class="room"><h4>' + esc(pretty(r.name).replace(/^\w/, c => c.toUpperCase())) + "</h4>" + arr(r.devices).map(d => {
     const m = mark("home", d.id), s = d.state || {};
     let ctl = "";
-    if (set && d.kind === "light") ctl = '<button class="btn" type="button" data-dev="' + esc(d.id) + '" data-set=\'' + esc(JSON.stringify({on: !s.on})) + "'>Turn " + (s.on ? "off" : "on") + "</button>";
-    if (set && d.kind === "thermostat") ctl = '<button class="btn" type="button" aria-label="Lower" data-dev="' + esc(d.id) + '" data-set=\'' + esc(JSON.stringify({target_c: Math.round((Number(s.target_c) - 0.5) * 2) / 2})) + "'>-0.5</button>" +
-      '<button class="btn" type="button" aria-label="Raise" data-dev="' + esc(d.id) + '" data-set=\'' + esc(JSON.stringify({target_c: Math.round((Number(s.target_c) + 0.5) * 2) / 2})) + "'>+0.5</button>";
-    if (set && d.kind === "lock") ctl = '<button class="btn" type="button" data-dev="' + esc(d.id) + '" data-set=\'' + esc(JSON.stringify({locked: !s.locked})) + "'>" + (s.locked ? "Unlock" : "Lock") + "</button>";
-    if (set && d.kind === "blind") ctl = '<button class="btn" type="button" data-dev="' + esc(d.id) + '" data-set=\'' + esc(JSON.stringify({position: s.position >= 50 ? 0 : 100})) + "'>" + (s.position >= 50 ? "Close" : "Open") + "</button>";
+    if (can && d.kind === "light") ctl = set(d, "on", !s.on, s.on ? "Turn off" : "Turn on") +
+      (s.brightness != null ? '<input type="range" min="0" max="100" step="5" value="' + esc(s.brightness) + '" aria-label="' + esc(d.name) + ' brightness" data-dev="' + esc(d.id) + '" data-setting="brightness" style="width:110px">' : "");
+    if (can && d.kind === "thermostat") ctl = set(d, "target_c", Math.round((Number(s.target_c) - 0.5) * 2) / 2, "-0.5", "Lower the target") + set(d, "target_c", Math.round((Number(s.target_c) + 0.5) * 2) / 2, "+0.5", "Raise the target");
+    if (can && d.kind === "lock") ctl = set(d, "locked", !s.locked, s.locked ? "Unlock" : "Lock");
+    if (can && d.kind === "blind") ctl = set(d, "position", s.position >= 50 ? 0 : 100, s.position >= 50 ? "Close" : "Open");
+    if (can && d.kind === "speaker") ctl = set(d, "playing", !s.playing, s.playing ? "Stop" : "Play");
     return '<div class="dev' + m.cls + '"><div><span class="nm">' + esc(d.name) + '</span> <span class="sv">' + esc(devState(d)) + "</span>" + m.txt + '<div class="perm' + (d.controllable_by_inhabitants ? " yes" : "") + '">' +
-      (d.controllable_by_inhabitants ? "inhabitants may control this, within their grant" : "only you can control this") + '</div></div><div class="ctl">' + ctl + "</div></div>";
+      (d.kind === "sensor" ? "a reading; nobody controls it" : d.controllable_by_inhabitants ? "inhabitants may control this, within their grant" : "only you can control this") + '</div></div><div class="ctl">' + ctl + "</div></div>";
   }).join("") + "</div>").join("");
   const rd = st.readings || {};
-  if (Object.keys(rd).length) h += '<div class="muted" style="font-size:15px">Simulated readings: ' + esc(Object.entries(rd).map(([k, v]) => k.replace(/_/g, " ") + " " + v).join(", ")) + "</div>";
-  o.__set = set; return h;
+  if (Object.keys(rd).length) h += '<div class="muted" style="font-size:15px">Simulated readings: ' + esc(Object.entries(rd).map(([k, v]) => pretty(k) + " " + v).join(", ")) + "</div>";
+  return h;
+}
+function lifeHtml(o) {
+  const st = o.state || {}, sig = arr(st.signals), doms = arr(st.domains);
+  return (sig.length ? "<div class='day'>What the habitat notices in your records</div>" + sig.map(s => '<div class="change" style="color:var(--paper)">' + esc(s.summary || s.kind) +
+    (arr(s.evidence).length ? '<div class="muted" style="font-size:14px">from ' + arr(s.evidence).length + " record(s)</div>" : "") + "</div>").join("") : '<div class="empty">Nothing stands out in your records right now.</div>') +
+    '<p style="margin:10px 0 0">' + doms.reduce((n, d) => n + (d.count || 0), 0) + " records across " + doms.length + ' domains. <button class="btn" type="button" onclick="go(\'understanding\')">Open Understanding</button></p>';
 }
 function vaultHtml(o) {
   const st = o.state || {};
-  return '<p style="margin:0 0 8px">' + (st.notes != null ? esc(st.notes) + " notes" : "") + (st.path ? ' in <span class="mono">' + esc(st.path) + "</span>" : "") + "</p>" +
+  return '<p style="margin:0 0 8px">' + (st.notes != null ? esc(st.notes) + " notes" : "") + (st.path ? ' in <span class="mono" style="word-break:break-all">' + esc(st.path) + "</span>" : "") + "</p>" +
     (arr(st.recent).map(n => { const m = mark("vault", n.path); return '<div class="ev' + m.cls + '"><span class="tm">' + esc(when(n.committed_at)) + '</span><span class="ti">' + esc(n.title || n.path) + m.txt +
       '<br><span class="mono muted" style="font-size:13px;word-break:break-all">' + esc(n.path) + "</span></span>" + byChip(n.by) + "</div>"; }).join("") || '<div class="empty">No recent notes.</div>');
 }
 function genericHtml(o) {
   const st = o.state || {};
-  return '<div style="font-size:15px">' + Object.entries(st).map(([k, v]) => "<div><b>" + esc(k.replace(/_/g, " ")) + "</b>: " + esc(Array.isArray(v) ? v.length + " item(s)" : typeof v === "object" ? Object.keys(v || {}).length + " field(s)" : v) + "</div>").join("") + "</div>";
+  return '<div style="font-size:15px">' + Object.entries(st).map(([k, v]) => "<div><b>" + esc(pretty(k)) + "</b>: " + esc(Array.isArray(v) ? v.length + " item(s)" : v && typeof v === "object" ? Object.keys(v).length + " field(s)" : v) + "</div>").join("") + "</div>";
 }
-const COMMON = /^(add|create)|complete|done|finish|reopen|undo|set|device|toggle/;
+// owner actions that have a one-click or one-field control above; everything else gets a form built from its JSON Schema
+const HANDLED = {calendar: ["add", "set_flexible"], tasks: ["add", "complete"], home: ["set", "scene"], life: ["add", "accept", "reject", "retract", "ingest"]};
 function otherActions(o) {
-  const acts = Object.entries(o.owner_actions || {}).filter(([k]) => !(["tasks", "home"].includes(o.name) && COMMON.test(k)));
+  const acts = Object.entries(o.owner_actions || {}).filter(([k]) => !(HANDLED[o.name] || []).includes(k));
   if (!acts.length) return "";
   return '<details class="more"><summary>More you can do here</summary>' + acts.map(([k, a]) => {
     const props = ((a.args || {}).properties) || {}, req = (a.args || {}).required || [];
-    return '<form class="row" data-generic="' + esc(k) + '" style="margin-top:8px"><b style="min-width:120px">' + esc(a.description || k) + "</b>" + Object.entries(props).map(([p, sc]) =>
-      sc.type === "boolean" ? '<label><input type="checkbox" name="' + esc(p) + '"> ' + esc(p) + "</label>" :
-      '<input type="' + (sc.type === "number" || sc.type === "integer" ? "number" : "text") + '" name="' + esc(p) + '" data-type="' + esc(sc.type || "string") + '" placeholder="' + esc(p + (sc.type === "object" ? " (JSON)" : "")) + '"' + (req.includes(p) ? " required" : "") + ">").join("") +
-      '<button class="btn" type="submit">' + esc(k.replace(/_/g, " ")) + "</button></form>";
+    return '<form class="row" data-generic="' + esc(k) + '" style="margin-top:8px"><b style="min-width:120px">' + esc(a.description || pretty(k)) + "</b>" + Object.entries(props).map(([p, sc]) => {
+      const ty = Array.isArray(sc.type) ? sc.type.find(t => t !== "null") : sc.type;
+      if (ty === "boolean") return '<label><input type="checkbox" name="' + esc(p) + '" data-type="boolean"> ' + esc(pretty(p)) + "</label>";
+      if (arr(sc.enum).length) return '<select name="' + esc(p) + '" data-type="string" aria-label="' + esc(pretty(p)) + '">' + (req.includes(p) ? "" : '<option value=""></option>') + sc.enum.map(v => "<option>" + esc(v) + "</option>").join("") + "</select>";
+      return '<input type="' + (ty === "number" || ty === "integer" ? "number" : "text") + '" name="' + esc(p) + '" data-type="' + esc(ty || "string") + '" placeholder="' + esc(pretty(p)) + '" title="' + esc(sc.description || p) + '"' + (req.includes(p) ? " required" : "") + ">";
+    }).join("") + '<button class="btn" type="submit">' + esc(pretty(k)) + "</button></form>";
   }).join("") + "</details>";
 }
 function bindWorld() {
   for (const el of document.querySelectorAll(".organ")) {
     const o = WORLD.find(x => x.name === el.dataset.o); if (!o) continue;
-    for (const cb of el.querySelectorAll("[data-task]")) cb.onchange = () => act(o.name, cb.checked ? findAct(o, /(complete|done|finish)/) : findAct(o, /(reopen|undo)/), {id: cb.dataset.task});
-    for (const f of el.querySelectorAll("form[data-add]")) f.onsubmit = e => { e.preventDefault(); const t = f.elements.title.value.trim(), d = f.elements.due.value; act(o.name, f.dataset.add, d ? {title: t, due: new Date(d + "T17:00").toISOString()} : {title: t}); };
-    for (const b of el.querySelectorAll("[data-dev]")) b.onclick = () => act(o.name, o.__set || findAct(o, /set|device|toggle/), {device: b.dataset.dev, state: JSON.parse(b.dataset.set)});
+    for (const b of el.querySelectorAll("[data-do]")) {
+      const run = () => { const d = JSON.parse(b.dataset.do); act(o.name, d.a, d.args); };
+      if (b.type === "checkbox") b.onchange = run; else b.onclick = run;
+    }
+    for (const r of el.querySelectorAll("input[type=range][data-dev]")) r.onchange = () => act(o.name, "set", {device: r.dataset.dev, setting: r.dataset.setting, value: Number(r.value)});
+    for (const f of el.querySelectorAll("form[data-task-add]")) f.onsubmit = e => { e.preventDefault(); const t = f.elements.title.value.trim(), d = f.elements.due.value; act(o.name, "add", d ? {title: t, due: d} : {title: t}); };
+    for (const f of el.querySelectorAll("form[data-cal-add]")) f.onsubmit = e => {
+      e.preventDefault(); const s = new Date(f.elements.start.value); if (isNaN(s)) return;
+      act(o.name, "add", {title: f.elements.title.value.trim(), start: s.toISOString(), end: new Date(+s + 60000 * Number(f.elements.mins.value)).toISOString(), flexible: f.elements.flexible.checked});
+    };
     for (const f of el.querySelectorAll("form[data-generic]")) f.onsubmit = e => {
       e.preventDefault(); const args = {};
-      for (const i of f.querySelectorAll("input")) {
-        if (i.type === "checkbox") args[i.name] = i.checked;
-        else if (i.value !== "") { const t = i.dataset.type; try { args[i.name] = t === "number" || t === "integer" ? Number(i.value) : t === "object" || t === "array" ? JSON.parse(i.value) : i.value; } catch (x) { toast(i.name + " is not valid JSON"); return; } }
+      for (const i of f.querySelectorAll("input,select")) {
+        const t = i.dataset.type;
+        if (t === "boolean") args[i.name] = i.checked;
+        else if (i.value !== "") { try { args[i.name] = t === "number" || t === "integer" ? Number(i.value) : t === "object" || t === "array" ? JSON.parse(i.value) : i.value; } catch (x) { toast(i.name + " is not valid JSON"); return; } }
       }
       act(o.name, f.dataset.generic, args);
     };
@@ -886,10 +1015,14 @@ function bindWorld() {
 
 // ------------------------------------------------------------------------------------- charges
 const TRIG = {inbox: "when a file arrives in the inbox", conversation: "when you say something", detect: "when the habitat notices something in your world"};
+// capability descriptions are written for inhabitants; the owner gets a short plain phrase, the full text on hover
+const firstSentence = t => clip(String(t || "").split(/(?<=[.!?])\s/)[0], 110);
+const CAP_PLAIN = {orient: "Receive its mission, your most relevant context and what it is permitted to do", report: "Finish the mission and report the outcome"};
+const capPlain = (c, cap) => { const t = CAP_PLAIN[c] || firstSentence(cap && cap.description) || CAP_WORDS[c] || c; return t.charAt(0).toUpperCase() + t.slice(1); };
 function grantText(g, caps) {
   g = g || {};
   const out = [];
-  for (const c of arr(g.capabilities)) { const cap = caps.find(x => x.name === c); out.push("<li>" + esc(cap ? cap.description : c) + ' <span class="mono muted">' + esc(c) + "</span>" +
+  for (const c of arr(g.capabilities)) { const cap = caps.find(x => x.name === c); out.push('<li title="' + esc(cap ? cap.description : "") + '">' + esc(capPlain(c, cap)) + ' <span class="mono muted">' + esc(c) + "</span>" +
     (cap && cap.effectful ? ' <span class="tag eff">changes things</span>' : "") + (cap && cap.simulated ? ' <span class="tag sim">simulated</span>' : "") + "</li>"); }
   const extra = [];
   if (arr(g.vault_write_prefixes).length) extra.push("Vault writes only under " + g.vault_write_prefixes.join(", ") + (g.allow_overwrite ? "" : ", new notes only"));
@@ -902,13 +1035,13 @@ function grantText(g, caps) {
 async function loadCharges() {
   const [r, m, c] = await Promise.all([api("/api/responsibilities"), api("/api/missions?limit=100"), api("/api/capabilities")]);
   RESPS = ok(r) ? arr(r) : []; MISSIONS = ok(m) ? arr(m) : []; CAPS = ok(c) ? arr(c) : [];
-  for (const x of MISSIONS) if (!MOBJ.has(x.id)) MOBJ.set(x.id, x.objective);
+  for (const x of MISSIONS) { if (!MOBJ.has(x.id)) MOBJ.set(x.id, x.objective); if ((x.context || {}).message_id) MSG2MIS.set(x.context.message_id, x.id); }
   renderCharges(); renderCaps();
 }
 function renderCharges() {
   $("#resps").innerHTML = RESPS.map(r => {
     const g = grantText(r.grant, CAPS), ms = MISSIONS.filter(m => m.responsibility === r.name).slice(0, 5), c = r.missions || {};
-    return '<div class="resp' + (r.enabled ? "" : " off") + '"><header><h3>' + esc(r.name.replace(/-/g, " ")) + '</h3><div class="row" style="margin:0">' +
+    return '<div class="resp' + (r.enabled ? "" : " off") + '"><header><h3>' + esc(pretty(r.name).replace(/^\w/, c => c.toUpperCase())) + '</h3><div class="row" style="margin:0">' +
       '<label><input type="checkbox" data-en="' + esc(r.name) + '"' + (r.enabled ? " checked" : "") + "> " + (r.enabled ? "On" : "Off") + "</label>" +
       (arr(r.triggers).some(t => t !== "conversation") ? '<button class="btn" type="button" data-run="' + esc(r.name) + '"' + (r.enabled ? "" : " disabled") + ' title="Ask the habitat to check this responsibility\'s triggers now">Run now</button>' : "") + "</div></header>" +
       "<p>" + esc(r.description) + "</p><div class='muted' style='margin-bottom:10px'>Work comes into being " + esc(arr(r.triggers).map(t => TRIG[t] || t).join(", or ")) +
@@ -933,11 +1066,12 @@ async function loadApprovals() {
 }
 function renderApprovals() {
   const pend = APPROVALS.filter(a => a.state === "pending"), done = APPROVALS.filter(a => a.state !== "pending").slice(0, 6);
-  const asker = a => { const e = (MEV.get(a.mission_id) || []).find(x => x.kind === "approval.requested" && (x.data || {}).approval_id === a.id); return e && e.session_id ? actorText(e.session_id) : "An inhabitant"; };
-  const item = (a, open) => '<div class="approval' + (open ? "" : " decided") + '"><div class="ask">' + esc(asker(a)) + ' asked to use <b>' + esc(a.capability) + "</b>" + ((a.args || a.args_preview) ? " with " + esc(argsText(a.args || a.args_preview)) : "") + "</div>" +
+  const asker = a => { const e = (MEV.get(a.mission_id) || []).find(x => x.kind === "approval.requested" && (x.data || {}).approval_id === a.id); const sid = a.session_id || (e && e.session_id); return sid ? actorText(sid) : "An inhabitant"; };
+  const item = (a, open) => '<div class="approval' + (open ? "" : " decided") + '"><div class="ask">' + esc(asker(a)) + ' asked to use <b>' + esc(a.capability) + "</b>" + (a.args_preview ? " with " + esc(argsText(a.args_preview)) : "") + "</div>" +
     '<div class="why">Policy refused it: ' + esc(a.reason || "") + (a.rule ? ' <span class="mono">[' + esc(a.rule) + "]</span>" : "") + ". For mission " + esc(MOBJ.get(a.mission_id) ? "“" + MOBJ.get(a.mission_id) + "”" : short(a.mission_id)) + ", " + esc(when(a.requested_at)) + ".</div>" +
     (open ? '<div class="row"><button class="btn warn" type="button" data-ap="' + esc(a.id) + '" data-d="approve">Allow this exact request, once</button><button class="btn" type="button" data-ap="' + esc(a.id) + '" data-d="deny">Refuse</button></div>'
-      : '<div class="muted">' + esc({granted: "You allowed it", denied: "You refused it", used: "You allowed it, and it has been used"}[a.state] || a.state) + (a.decided_at ? ", " + esc(when(a.decided_at)) : "") + ".</div>") + "</div>";
+      : '<div class="muted">' + esc({granted: "You allowed it; waiting for the habitat to carry it out", denied: "You refused it", used: "You allowed it, and the habitat carried it out once"}[a.state] || a.state) + (a.decided_at ? ", " + esc(when(a.decided_at)) : "") + "." +
+      (a.outcome ? " Outcome: " + esc(a.outcome) + "." : "") + "</div>") + "</div>";
   $("#approvals").innerHTML = (pend.length ? "<h3 style='margin-top:0'>Waiting for your decision</h3>" + pend.map(a => item(a, true)).join("") : '<p class="empty">Nothing is waiting for your decision.</p>') +
     (done.length ? "<details class='more'><summary>Earlier decisions</summary>" + done.map(a => item(a, false)).join("") + "</details>" : "");
   for (const b of document.querySelectorAll("[data-ap]")) b.onclick = async () => {
@@ -952,7 +1086,7 @@ function renderCaps() {
   let h = '<table class="caps"><thead><tr><th>Capability</th><th>What it does</th><th>Granted to</th></tr></thead><tbody>';
   for (const [d, cs] of by) {
     h += '<tr class="dom"><td colspan="3">' + esc(d) + "</td></tr>";
-    h += cs.map(c => '<tr><td class="mono">' + esc(c.name) + "</td><td>" + esc(c.description) + " " + (c.effectful ? '<span class="tag eff">changes things</span>' : "") + (c.simulated ? '<span class="tag sim">simulated</span>' : "") +
+    h += cs.map(c => '<tr><td class="mono">' + esc(c.name) + "</td><td title=\"" + esc(c.description) + "\">" + esc(capPlain(c.name, c)) + " " + (c.effectful ? '<span class="tag eff">changes things</span>' : "") + (c.simulated ? '<span class="tag sim">simulated</span>' : "") +
       "</td><td>" + (arr(c.granted_to).map(esc).join(", ") || '<span class="muted">no one</span>') + "</td></tr>").join("");
   }
   $("#caps").innerHTML = h + "</tbody></table>";

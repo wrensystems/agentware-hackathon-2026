@@ -115,20 +115,59 @@ async def test_stub_memory_shapes_and_revision(app):
     assert ing["added"] == 2 and len(ing["records"]) == 2
 
 
+def test_stub_owner_actions_match_the_real_organs():
+    """The interface's one-click controls use these action names; the stub must not drift from the organs."""
+    from habitat.ledger import open_ledger
+    from habitat.organs.calendar import create_calendar
+    from habitat.organs.home import create_home
+    from habitat.organs.tasks import create_tasks
+    from habitat.store import Database
+    from stub_api import Stub
+
+    db = Database()
+    ledger = open_ledger(db)
+    real = {o.name: set(o.owner_actions()) for o in (f(db, ledger) for f in (create_calendar, create_tasks, create_home))}
+    stub = {o["name"]: set(o["owner_actions"]) for o in Stub().world()["organs"] if o["name"] in real}
+    assert stub == real
+
+
 async def test_stub_world_actions_emit_world_changed(app):
     organs = {o["name"]: o for o in (await get(app, "/api/world"))["organs"]}
     assert organs["home"]["simulated"] is True and organs["home"]["state"]["simulated"] is True
     before = len(await get(app, "/api/events"))
-    r = await call(app, "POST", "/api/world/home/set_device", body={"device": "study_lamp", "state": {"on": True}})
+    r = await call(app, "POST", "/api/world/home/set", body={"device": "study_lamp", "setting": "on", "value": True})
     assert r["status"] == 200 and json.loads(r["body"])["state"]["on"] is True
-    r = await call(app, "POST", "/api/world/tasks/add_task", body={"title": "Water the plants"})
+    r = await call(app, "POST", "/api/world/tasks/add", body={"title": "Water the plants", "due": "2026-12-01"})
     task = json.loads(r["body"])
-    await call(app, "POST", "/api/world/tasks/complete_task", body={"id": task["id"]})
+    await call(app, "POST", "/api/world/tasks/complete", body={"task_id": task["id"]})
     new = [Event.model_validate(e) for e in (await get(app, "/api/events"))[before:]]
     changed = [e for e in new if e.kind == K.WORLD_CHANGED]
-    assert len(changed) == 3 and all(e.actor == "owner" for e in changed)
-    assert changed[0].data["simulated"] is True and changed[1].data["simulated"] is False
-    assert (await call(app, "POST", "/api/world/home/set_device", body={"device": "nope", "state": {}}))["status"] == 400
+    assert [e.data["change"] for e in changed] == ["device_set", "task_added", "task_updated"]
+    assert all(e.actor == "owner" for e in changed)
+    assert changed[0].data["detail"] == {"device": "study_lamp", "setting": "on", "from": False, "to": True}
+    assert changed[0].data["simulated"] is True and changed[1].data["detail"]["task_id"] == task["id"]
+    assert (await call(app, "POST", "/api/world/home/set", body={"device": "nope", "setting": "on", "value": 1}))["status"] == 400
+
+
+async def test_recorded_live_trace_replays_into_threads_and_approvals():
+    """traces/live/07 (real model-backed turns, a runtime change, a refusal and an approval) loads into the stub
+    as threads, messages and approvals with the contract shapes the interface renders."""
+    from stub_api import Stub
+
+    trace = Path(__file__).resolve().parents[2] / "traces" / "live" / \
+        "07-conversation-across-domains-runtime-change-approval-and-checkins.jsonl"
+    stub = Stub()
+    assert stub.load_trace(trace) > 700
+    app = build_app(stub)
+    threads = await get(app, "/api/threads")
+    recorded = next(t for t in threads if t["title"] == "Recorded conversation")
+    msgs = [Message.model_validate(m) for m in (await get(app, f"/api/threads/{recorded['id']}"))["messages"]]
+    assert [m.role for m in msgs].count("owner") == 2 and msgs[-1].role == "habitat"
+    assert {m.runtime for m in msgs if m.role == "inhabitant"} == {"openai-agents", "reference"}
+    notices = next(t for t in threads if t["kind"] == "notices")
+    assert len((await get(app, f"/api/threads/{notices['id']}"))["messages"]) >= 2
+    used = [a for a in await get(app, "/api/approvals") if a["state"] == "used"]
+    assert used and used[0]["outcome"] == "carried out" and used[0]["session_id"]
 
 
 async def test_stub_authority_shapes(app):
