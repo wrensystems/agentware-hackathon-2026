@@ -127,12 +127,12 @@ async function connect() {
   }
   es = new EventSource(`/events?after=${lastSeq}`);
   const startedAt = Date.now(); let replaying = !bootDone && lastSeq === 0;
-  es.onopen = () => { setConn(true); if (bootDone) refreshState(); bootDone = true; setTimeout(() => { replaying = false; }, 1200); };
+  es.onopen = () => { setConn(true); if (bootDone) refreshState(); bootDone = true; };
   es.onmessage = (m) => {
     let ev; try { ev = JSON.parse(m.data); } catch { return; }
     if (typeof ev.seq === 'number') lastSeq = Math.max(lastSeq, ev.seq);
     // On first load the stream replays the whole ledger; only deliver events that are actually recent.
-    if (replaying && ev.ts && new Date(ev.ts).getTime() < startedAt - 5000) return;
+    if (replaying) { if (ev.ts && new Date(ev.ts).getTime() < startedAt - 5000) return; replaying = false; }
     emit(ev); shellOnEvent(ev);
   };
   es.onerror = () => { es.close(); setConn(false); retryT = setTimeout(connect, 2000); };
@@ -192,7 +192,7 @@ function renderCluster() {
   const sp = state && state.spend; let spend = null;
   if (sp && sp.ceiling_usd != null) {
     const pct = Math.max(0, Math.min(100, (Number(sp.spent_usd) / Number(sp.ceiling_usd || 1)) * 100));
-    spend = h('span', { class: 'spend num', title: `Model spend recorded against the owner's ceiling${sp.this_habitat_usd != null ? `; ${fmt.money(sp.this_habitat_usd)} by this habitat` : ''}` },
+    spend = h('span', { class: 'spend num' + (Number(sp.spent_usd) >= Number(sp.ceiling_usd) ? ' over' : ''), title: `${Number(sp.spent_usd) >= Number(sp.ceiling_usd) ? 'The spend ceiling is reached; the gateway refuses further paid model calls. ' : ''}Model spend recorded against the owner's ceiling${sp.this_habitat_usd != null ? `; ${fmt.money(sp.this_habitat_usd)} by this habitat` : ''}` },
       `${fmt.money(sp.spent_usd)} of ${fmt.money(sp.ceiling_usd)}`, h('i', null, h('b', { style: { width: pct + '%' } })));
   }
   const ks = killState();

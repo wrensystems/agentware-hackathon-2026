@@ -13,6 +13,7 @@ const CSS = `
 .v-conversation .th span { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .v-conversation .pane > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); max-width: var(--measure); }
+.v-conversation .pane > header > div { min-width: 0; } .v-conversation .pane > header .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane > header .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .v-conversation .who-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
 .v-conversation .who-next select { font: inherit; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 8px; cursor: pointer; }
