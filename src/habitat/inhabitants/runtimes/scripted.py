@@ -30,6 +30,49 @@ def _slug(text: str) -> str:
     return "-".join(words[:6]) or "source"
 
 
+async def _generic(call, orient: dict) -> int:
+    """Any responsibility other than filing a source: look at what the grant allows looking at, say plainly
+    what was found, and report. No judgement is applied — this is the simulated inhabitant, and it says so."""
+    tools = set(orient["permitted"]["tools"])
+    conversation = orient.get("conversation") or {}
+    asked = next((m["text"] for m in reversed(conversation.get("recent", [])) if m["role"] == "owner"), "")
+    found: list[str] = []
+    if "memory_search" in tools:
+        words = " ".join(re.findall(r"[A-Za-z]{4,}", asked)[:5]) or "sleep"
+        res, _ = await call("memory_search", query=words, limit=5)
+        records = (res or {}).get("records", []) if isinstance(res, dict) else []
+        found.append(f"{len(records)} record(s) in your personal context matching \"{words}\""
+                     + (f", the most recent from {records[0].get('occurred_at') or 'an undated entry'}" if records else ""))
+    if "life_timeline" in tools:
+        res, _ = await call("life_timeline", domain="sleep", days=14)
+        summary = (res or {}).get("summary") if isinstance(res, dict) else None
+        if summary:
+            found.append(f"sleep over the last {summary.get('n')} recorded nights averaged {summary.get('mean')} hours")
+    if "calendar_list" in tools:
+        res, _ = await call("calendar_list")
+        events = (res or {}).get("events", []) if isinstance(res, dict) else []
+        found.append(f"{len(events)} event(s) on your calendar in the next two weeks"
+                     + (f", the next being \"{events[0]['title']}\"" if events else ""))
+    if "task_list" in tools:
+        res, _ = await call("task_list", status="open")
+        tasks = (res or {}).get("tasks", []) if isinstance(res, dict) else []
+        found.append(f"{len(tasks)} open task(s)")
+    if "home_state" in tools:
+        res, _ = await call("home_state", room="study")
+        if isinstance(res, dict):
+            found.append("the (simulated) study as the habitat currently models it")
+    if "home_set" in tools and re.search(r"(dim|lamp|light)", asked.lower()):
+        res, err = await call("home_set", device="study_lamp", setting="brightness", value=30)
+        found.append("set the (simulated) study lamp to 30%" if res is not None else f"could not change the lamp ({err})")
+    text = (f"{LABEL}. I am a scripted stand-in with no model, so I cannot understand or answer you; I can only show "
+            f"that the habitat's machinery works. Through the tools this mission was granted I looked at: "
+            + "; ".join(found) + ". A real inhabitant would reason about these and reply properly.") if found else            f"{LABEL}. This mission granted no tools I know how to exercise."
+    await call("say", text=text)
+    await call("report", outcome="done", summary=f"{LABEL}. Exercised {len(found)} capability reads and said so.")
+    print("inhabitant[scripted]: finished (generic)")
+    return 0
+
+
 async def main() -> int:
     from mcp import Client
     from mcp.client.streamable_http import streamable_http_client
@@ -53,6 +96,8 @@ async def main() -> int:
             print(f"inhabitant[scripted]: could not orient: {err}")
             return 4
         mission, source = orient["mission"], orient.get("source") or {}
+        if mission.get("responsibility") != "vault_steward":
+            return await _generic(call, orient)
         already = [e for e in orient["progress"]["already_completed_effects"] if e.get("capability") == "vault_write_note"]
         if already:                                               # a predecessor wrote the note: do not duplicate
             await call("checkpoint", done=["found the note already written by a previous inhabitant"],

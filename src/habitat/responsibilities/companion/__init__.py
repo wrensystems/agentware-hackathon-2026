@@ -17,7 +17,7 @@ DESCRIPTION = (
 )
 
 CAPABILITIES: tuple[str, ...] = (
-    "orient", "say", "conversation_history", "remember", "flag", "checkpoint", "report",
+    "orient", "say", "conversation_history", "remember", "flag", "report",
     "memory_search", "memory_get", "life_timeline",
     "calendar_list", "calendar_add", "calendar_move", "calendar_cancel",
     "task_list", "task_add", "task_update",
@@ -34,6 +34,8 @@ LIMITS = {
     },
     "calendar": {"horizon_days": 60, "max_adds": 4},
     "tasks": {"max_adds": 6},
+    # The owner is waiting: think lightly. (Read by the supervisor when it starts the runtime.)
+    "inference": {"reasoning_effort": "low"},
 }
 
 __all__ = ["BRIEF", "CAPABILITIES", "CHECK_NAMES", "NAME", "build", "verify"]
