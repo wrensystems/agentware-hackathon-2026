@@ -441,9 +441,12 @@ function renderHeader() {
   bar.style.width = pct + "%"; bar.className = pct >= 100 ? "full" : pct >= 80 ? "hot" : "";
   const r = $("#recon");
   if (st != null && ST.mode !== "replay") {
-    const diff = Math.abs(led - st);
-    r.className = "recon" + (diff > 0.0001 ? " bad" : "");
-    r.textContent = diff > 0.0001 ? "Ledger shows " + usd(led) + ", spend ledger says " + usd(st) + ". Differs by " + usd(diff) + "." : "Ledger and spend ledger agree.";
+    // The ceiling is machine-wide: it counts every habitat on this machine, and keeps whole reservations for
+    // aborted calls. This habitat's own ledger can therefore only be less than or equal to it.
+    r.className = "recon" + (led > st + 0.0001 ? " bad" : "");
+    r.textContent = led > st + 0.0001
+      ? "This habitat's ledger shows " + usd(led) + " but the spend store only " + usd(st) + ". Accounting needs a look."
+      : "This habitat: " + usd(led) + ". Machine-wide total against the ceiling: " + usd(st) + ".";
   } else r.textContent = "From inference.settled events in the ledger.";
   const eng = ST.mode === "replay" ? S.kill.engaged : (S.kill.engaged && !S.kill.wasReset) || (ST.kill && ST.kill.engaged);
   document.body.classList.toggle("engaged", !!eng);

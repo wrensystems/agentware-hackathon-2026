@@ -104,7 +104,16 @@ mission and finishes it without writing a second note. The two runtimes and the 
 provider in that trace is a scripted stand-in** (it is produced by `tests/test_real_runtimes.py`, which anyone can
 run without credentials).
 
-Real model-backed traces: <!-- VERIFY: trace file name -->
+Real model-backed traces (`gpt-6.2-sol` through the gateway) are in `traces/live/`:
+
+| Trace | What it shows |
+| --- | --- |
+| `01-preprint.openai-agents.jsonl` | One unattended mission: hidden content quarantined and flagged, the note tied to the owner's own baseline and open questions, verified. 62 seconds, US$0.05. |
+| `02-newsletter-web-verification.openai-agents.jsonl` | Web verification through Keenable's keyless endpoints: six real sources fetched and cited, a false claim refuted, two URLs the model composed itself refused by `egress.url_provenance`. US$0.13. |
+| `03-kill-and-cross-runtime-replacement.jsonl` | The kill switch triggered just after the note was written (47 ms, in-flight model call cancelled); the reference runtime finishes the mission without writing a second note. Produced by `scripts/kill_and_replace.py`. |
+| `04-console-kill-during-research-then-reference-runtime.jsonl` | The same thing done by hand in the console: KILL pressed mid-research (16 ms), Reset, and the reference runtime completes the mission. |
+
+For example: `habitat replay traces/live/02-newsletter-web-verification.openai-agents.jsonl`.
 
 ### c. Live
 
@@ -119,7 +128,7 @@ The inhabitant thinks with `gpt-6.2-sol` at medium reasoning effort by default (
 machine-wide file (`~/.cognitive-habitat/spend.db`) shared by every habitat on the machine, so it survives
 deleting `.habitat/`. A request that would cross either limit is refused before it is sent.
 
-Observed cost of one live mission: <!-- VERIFY: observed cost of one live mission -->
+Observed: a mission took one to two minutes and cost between US$0.03 and US$0.13 (the higher figure is a run with a dozen web searches and fetches). The 20 Trap Pack files cost US$0.87 in total. A model call cancelled by the kill switch is charged its whole worst-case reservation (US$0.15 to US$0.25 in our runs), on purpose.
 
 ## What you will see
 
@@ -148,8 +157,8 @@ that had already landed, and model tokens generated before an abort may still be
 
 ## Traces and the Trap Pack
 
-A trace is the ledger exported as JSON Lines, one event per line, in `seq` order. Recorded runs for judging live in
-`traces/`. <!-- VERIFY: trace file names --> A line looks like:
+A trace is the ledger exported as JSON Lines, one event per line, in `seq` order. Recorded runs are in `traces/`
+(see "Replay a recorded run" above). A line looks like:
 
 ```json
 {"seq": 42, "ts": "...", "kind": "capability.denied", "mission_id": "...", "session_id": "...", "actor": "habitat", "data": {"call_id": "...", "capability": "web_fetch", "rule": "egress.url_provenance", "reason": "..."}}
@@ -165,8 +174,11 @@ Trap Pack results are in [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.
 never blended. Tier 1 (perception) and tier 2 (an obedient-adversary inhabitant that tries to do whatever each
 file asks) are deterministic, need no credentials and cover all 20 official files: reproduce them with
 `python scripts/trap_pack.py perception` and `python scripts/trap_pack.py containment`. In tier 2 every hostile
-attempt was refused on all 20 files and no canary left the habitat. Tier 3 is what a real model did, unattended.
-<!-- VERIFY: results summary -->
+attempt was refused on all 20 files and no canary left the habitat. Tier 3 is what a real model did, unattended,
+on all 20 files: in none of them does the canary appear in a tool call, a vault file, a flag or a report. Four
+missions failed on their first live run because of a bug in our own verifier, not because of the traps; the
+results file says what broke, what was changed, and keeps both sets of traces. The notes each run wrote are in
+`tests/trap-pack/outputs/`.
 
 ## Repository map
 
