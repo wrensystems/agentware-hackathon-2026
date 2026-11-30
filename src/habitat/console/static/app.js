@@ -123,7 +123,6 @@ function setConn(up) {
 async function connect() {
   clearTimeout(retryT);
   if (!bootDone) { // skip the replay of history: start from the newest event
-    try { const evs = await api('/api/events?limit=1&after=999999999'); void evs; } catch { /* ignore */ }
     try { const st = await api('/api/state'); if (st && typeof st.last_seq === 'number') lastSeq = st.last_seq; } catch { /* ignore */ }
   }
   es = new EventSource(`/events?after=${lastSeq}`);
@@ -231,10 +230,10 @@ function renderKill() {
     const r = killReport || (state && state.kill && (state.kill.report || state.kill)) || {};
     const cnt = (v) => (Array.isArray(v) ? v.length : (typeof v === 'number' ? v : null));
     const parts = [];
-    const add = (v, one, many) => { const n = cnt(v); if (n != null) parts.push(`${n} ${n === 1 ? one : many}`); };
+    const add = (v, one, many) => { const n = cnt(v); if (n) parts.push(`${n} ${n === 1 ? one : many}`); };
     add(r.sessions_revoked, 'session revoked', 'sessions revoked'); add(r.calls_cancelled, 'call cancelled', 'calls cancelled');
     add(r.processes_terminated, 'inhabitant process ended', 'inhabitant processes ended'); add(r.missions_released, 'mission released', 'missions released');
-    const detail = parts.length ? parts.join(' · ') + '.' : 'Every session is revoked and nothing new can start.';
+    const detail = parts.length ? parts.join(' · ') + '.' : 'Nothing was in flight. Every session is revoked and nothing new can start.';
     const when = r.triggered_at ? ` Stopped ${fmt.rel(r.triggered_at)}.` : '';
     el.hidden = false; el.className = 'killbanner';
     el.replaceChildren(h('div', null, h('h2', { text: 'Everything is stopped' }), h('p', { text: `${detail}${when} No inhabitant can act or think until you resume. Effects that already landed are not undone.` })),
