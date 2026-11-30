@@ -80,6 +80,8 @@ const nice = (s) => String(s || '').replace(/[_.]/g, ' ');
 const DECISIONS = new Set(['capability.denied', 'policy.denied', 'policy.error', 'inference.refused', 'approval.requested', 'approval.granted',
   'approval.denied', 'approval.used', 'mission.verified', 'flag.raised', 'kill.triggered', 'kill.completed', 'kill.reset']);
 
+const NOISE = new Set(['capability.requested', 'capability.started', 'inference.reserved', 'habitat.note', 'mission.claimed', 'memory.served', 'mission.checkpointed']);
+
 function category(e) {
   const k = e.kind;
   const cats = [];
@@ -150,7 +152,7 @@ export default {
     }
     let events = []; const seen = new Set();
     let missions = []; let approvals = []; let caps = {}; let loaded = false;
-    let filter = 'all'; let missionFilter = (ctx.params && ctx.params.mission) || ''; let shown = 60; let storiesShown = 8;
+    let filter = 'key'; let missionFilter = (ctx.params && ctx.params.mission) || ''; let shown = 60; let storiesShown = 8;
     const openStories = new Set(); let firstOpenSet = false;
     let alive = true; let raf = 0; let refetchTimer = 0;
 
@@ -261,7 +263,7 @@ export default {
       row('Cost', `${modelCalls ? fmt.money(cost) + ' across ' + modelCalls + ' model call' + (modelCalls > 1 ? 's' : '') : 'No model calls, no cost'}${secs != null ? ' · ' + fmt.duration(Math.max(1, secs)) : ''}${runtime ? ' · ' + runtime + ' runtime' : ''}${model && model !== 'none' ? ' · ' + model : ''}.`);
       dl.append(h('dt', {}, ''), h('dd', {}, h('div', { class: 'row' },
         h('button', { class: 'btn quiet', onclick: () => inspectMission(m, evs) }, 'Evidence'),
-        h('button', { class: 'btn quiet', onclick: () => { missionFilter = m.id; filter = 'all'; shown = 60; render(); elTrail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Show in audit trail'))));
+        h('button', { class: 'btn quiet', onclick: () => { missionFilter = m.id; filter = 'key'; shown = 60; render(); elTrail.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Show in audit trail'))));
       const det = h('details', { class: 'a-story', open: openStories.has(m.id) },
         h('summary', {},
           h('span', { class: 'hl' }, headline(m, evs)),
@@ -377,13 +379,13 @@ export default {
       if (missions.length > storiesShown) elStories.append(h('div', {}, h('button', { class: 'btn quiet', onclick: () => { storiesShown += 12; renderStories(); } }, `Show earlier missions (${missions.length - storiesShown} more)`)));
     }
 
-    const FILTERS = [['all', 'Everything'], ['decisions', 'Decisions and refusals'], ['tools', 'Tool calls'], ['model', 'Model calls'], ['world', 'Changes to your world'], ['owner', 'Your actions']];
+    const FILTERS = [['key', 'Highlights'], ['all', 'Every entry'], ['decisions', 'Decisions and refusals'], ['tools', 'Tool calls'], ['model', 'Model calls'], ['world', 'Changes to your world'], ['owner', 'Your actions']];
     function renderTrail() {
       const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Filter the audit trail' });
       for (const [id, label] of FILTERS) seg.append(h('button', { 'aria-pressed': String(filter === id), onclick: () => { filter = id; shown = 60; renderTrail(); } }, label));
       const sel = h('select', { 'aria-label': 'Filter by mission', onchange: (ev) => { missionFilter = ev.target.value; shown = 60; renderTrail(); } }, h('option', { value: '' }, 'All missions'));
       for (const m of missions) { const o = h('option', { value: m.id }, `${fmt.dayTime(m.created_at)} · ${clip(headline(m, []), 46)}`); if (m.id === missionFilter) o.selected = true; sel.append(o); }
-      const list = events.filter((e) => (!missionFilter || e.mission_id === missionFilter) && (filter === 'all' || category(e).includes(filter))).slice().reverse();
+      const list = events.filter((e) => (!missionFilter || e.mission_id === missionFilter) && (filter === 'all' || (filter === 'key' ? !NOISE.has(e.kind) : category(e).includes(filter)))).slice().reverse();
       const trail = h('div', { class: 'a-trail' });
       let lastDay = '';
       for (const e of list.slice(0, shown)) {
