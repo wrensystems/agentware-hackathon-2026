@@ -437,4 +437,75 @@ Commits (in `final` history):
 
 ## Final campaign (30 Nov)
 
-Entries will be added from that work.
+These entries come from the approval hardening done in the final campaign. They close the item that 3d and the
+expansion review left open ("Approvals do not expire") and several related gaps found while doing it. All tests
+named below are in `tests/security/test_approval_lifecycle.py` unless stated.
+
+### 5a. An approval overrode objections that arose after it was requested
+
+- **Defect.** On approval the habitat executed the request with `owner_approved=True`, and a capability lifted any
+  `needs_owner` denial. A different `needs_owner` rule, or a hard refusal, that applied by the time the owner
+  decided was therefore not bound to what the owner had actually approved.
+- **How found.** Final-campaign approval hardening.
+- **Code.** `src/habitat/kernel.py`, `decide_approval` and `_approval_recheck`: the stored request is re-evaluated
+  against current state and executed only if it is now allowed or still refused by the same rule the owner
+  approved; otherwise the approval becomes `not_exercised` with the reason.
+- **Fix.** `0bbffbc`; merged in `d312e8b`.
+- **Test.** `test_approval_does_not_override_a_different_needs_owner_rule_that_arose_later`,
+  `test_approval_does_not_override_a_hard_refusal_that_arose_later`,
+  `test_same_rule_still_objecting_is_what_the_owner_approved`,
+  `test_approval_is_not_exercised_while_the_kill_switch_is_engaged`.
+- **Open.** An organ's own in-execute check still accepts any `needs_owner` refusal when `owner_approved` is set,
+  because the context carries a flag and not the approved rule; the kernel's re-check runs immediately before
+  execution, which is what binds it in practice. The session's and lease's state are not re-checked
+  (`SAFETY.md`, "Added with the expansion").
+
+### 5b. The stored request was not bound to a digest
+
+- **Defect.** A digest of the request was stored but not checked at execution, so the approval executed whatever
+  arguments were in the row at that moment.
+- **Code.** `src/habitat/approvals.py` (`args_digest`, digest check) and `_approval_recheck`.
+- **Fix.** `0bbffbc`.
+- **Test.** `test_tampered_stored_request_is_not_executed`.
+
+### 5c. A double approval could execute twice
+
+- **Defect.** `ApprovalStore.decide` read the state, then updated it without checking that its own update took
+  effect, so two concurrent approve requests could both pass the "pending" check and both proceed to execution.
+- **Code.** `src/habitat/approvals.py`: deciding is an atomic state change from `pending`; `used` and
+  `not_exercised` move only from `granted`.
+- **Fix.** `0bbffbc`.
+- **Test.** `test_concurrent_double_approve_executes_once`.
+
+### 5d. Approvals did not expire, and deduplicated globally
+
+- **Defect.** A pending approval stayed approvable indefinitely; an identical request from another mission or
+  thread returned the existing approval.
+- **Code.** `src/habitat/approvals.py`: `APPROVAL_TTL` (24 hours, checked lazily on read and decide); pending
+  requests deduplicated by digest, rule, mission and thread.
+- **Fix.** `0bbffbc`.
+- **Test.** `test_approvals_expire_and_cannot_then_be_approved`, `test_unexpired_approval_can_still_be_decided`,
+  `test_pending_requests_dedupe_per_mission_and_thread_not_globally`.
+
+### 5e. The approval card needed reading the raw arguments
+
+- **Defect.** Not a containment defect: the owner was shown a capability name and arguments, not what the request
+  meant, who asked, why it was refused or when it would lapse.
+- **Code.** `src/habitat/api.py`, `_present_approval` (`summary`, `why_refused`, `requested_by`); `expires_at` from
+  `src/habitat/approvals.py`. Inhabitant-supplied text in the summary is quoted as such.
+- **Fix.** `fa0af91`.
+- **Test.** `test_summary_resolves_names_and_quotes_inhabitant_text`, `test_api_lists_summary_why_expiry_and_requester`.
+
+### 5f. An inhabitant could change a task the owner created
+
+- **Defect.** `task_update` changed the notes, due date or priority of any task, including the owner's, without
+  the owner.
+- **Code.** `src/habitat/organs/tasks/organ.py`, rule `tasks.owner_task` (`needs_owner=True`).
+- **Fix.** `e218c52`; merged in `d312e8b`.
+- **Test.** `tests/organs/tasks/test_tasks.py::test_update_rules`, `::test_update_effects_and_events`,
+  `::test_owner_items_refused_for_inhabitants_but_owner_can`.
+
+### Independent review of the campaign
+
+An independent security review of the campaign ran in parallel with this documentation. Its findings, if any, are
+in `tests/security/test_final_review.py`.
