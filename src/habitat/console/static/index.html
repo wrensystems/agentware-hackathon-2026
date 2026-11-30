@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Habitat console</title>
+<style>
+:root{
+  --ground:#0e191c; --ground-2:#142428; --ground-3:#1b3238; --line:#2f4c52; --line-2:#456a71;
+  --ink:#eef4ef; --ink-2:#bdd0c9; --ink-3:#98b3ab;
+  --deny:#ff7d69; --deny-bg:#3a1a19; --ok:#93e3a4; --warn:#f3c860; --warn-bg:#3a3010; --info:#8fc4ff;
+  --p0:#6fd8c6; --p1:#c9acff; --p2:#f4b57e; --p3:#8fb9ff; --p4:#f08fb5; --p5:#d3e68a;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:16px/1.45 var(--sans);display:grid;grid-template-rows:auto auto 1fr;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0}
+.mono{font-family:var(--mono);font-size:.92em}
+
+/* ---- header: the habitat, the stable ground ---- */
+header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:28px;padding:12px 22px;background:var(--ground-2);border-bottom:2px solid var(--line)}
+.brand h1{font-size:26px;letter-spacing:.01em}
+.brand .sub{color:var(--ink-2);font-size:15px}
+.meter{min-width:0;max-width:560px}
+.meter .row{display:flex;justify-content:space-between;gap:12px;font-size:16px}
+.meter .row b{font-family:var(--serif);font-size:24px;font-weight:600}
+.bar{height:12px;background:var(--ground);border:1px solid var(--line-2);border-radius:6px;overflow:hidden;margin:5px 0 3px}
+.bar i{display:block;height:100%;width:0;background:var(--p0);transition:width .4s}
+.bar i.hot{background:var(--warn)} .bar i.full{background:var(--deny)}
+.meter .recon{font-size:14px;color:var(--ink-3)} .meter .recon.bad{color:var(--warn)}
+#kill{min-width:230px;padding:12px 22px;border-radius:10px;border:3px solid #ffb1a4;background:#c2321f;color:#fff;font-weight:800;font-size:22px;letter-spacing:.04em;cursor:pointer;line-height:1.1;text-align:center}
+#kill small{display:block;font-weight:500;font-size:14px;letter-spacing:0;opacity:.95;margin-top:3px}
+#kill:hover{background:#d8402b} #kill:active{transform:translateY(1px)}
+#kill[disabled]{background:#4a3431;border-color:#6b504b;color:#d5c3bf;cursor:not-allowed}
+body.engaged #kill{background:#2a0e0c;border-color:var(--deny);color:var(--deny)}
+body.engaged header{background:#2a1413;border-bottom-color:var(--deny)}
+
+/* ---- honesty banners: always visible, not dismissible ---- */
+#banners{display:flex;flex-wrap:wrap;gap:0;background:var(--warn-bg);border-bottom:2px solid var(--warn)}
+#banners:empty{display:none}
+#banners span{padding:6px 18px;font-weight:700;color:var(--warn);font-size:15px;letter-spacing:.03em;border-right:1px solid #6b5a1c}
+#banners .replay{background:var(--warn);color:#241c00}
+
+main{display:grid;grid-template-columns:310px minmax(0,1fr) 350px;min-height:0}
+main>section{min-height:0;overflow:auto;padding:16px 18px}
+.left{border-right:1px solid var(--line);background:var(--ground)}
+.right{border-left:1px solid var(--line);background:var(--ground)}
+.panel{margin-bottom:24px}
+.panel>h2{font-size:19px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+.panel>h2 .n{font-family:var(--sans);font-size:15px;color:var(--ink-2);font-weight:500}
+.empty{color:var(--ink-2);font-size:15px;padding:6px 0}
+
+/* ---- missions ---- */
+.mission{display:block;width:100%;text-align:left;background:var(--ground-2);border:1px solid var(--line);border-left:6px solid var(--line-2);border-radius:6px;padding:9px 11px;margin-bottom:8px;cursor:pointer}
+.mission[aria-current=true]{border-color:var(--ink-2);background:var(--ground-3)}
+.mission .obj{font-family:var(--serif);font-size:17px;line-height:1.3;margin:3px 0}
+.mission .meta{color:var(--ink-2);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.st{display:inline-block;font-weight:700;font-size:14px;padding:1px 9px;border-radius:99px;border:2px solid currentColor}
+.st-pending{color:var(--ink-2)} .st-claimed{color:var(--info)} .st-reported{color:var(--warn)}
+.st-completed{color:var(--ok)} .st-failed,.st-blocked{color:var(--deny)}
+.mission.s-claimed{border-left-color:var(--info)} .mission.s-completed{border-left-color:var(--ok)}
+.mission.s-failed,.mission.s-blocked{border-left-color:var(--deny)} .mission.s-reported{border-left-color:var(--warn)}
+
+/* ---- inhabitants: transient presences ---- */
+.insts{display:flex;flex-direction:column;gap:8px}
+.inh{display:grid;grid-template-columns:22px 1fr;gap:4px 10px;align-items:center;background:var(--ground-2);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.orb{width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px var(--ground-2),0 0 0 5px var(--c)}
+.inh.active .orb{animation:breathe 2.4s ease-in-out infinite}
+.inh.revoked .orb{background:transparent;box-shadow:none;border:3px dashed var(--deny)}
+.inh.exited{opacity:.72} .inh.exited .orb{background:transparent;box-shadow:none;border:3px solid var(--c)}
+.inh .who{font-weight:700;font-size:17px}
+.inh .what{grid-column:2;color:var(--ink-2);font-size:14px}
+.inh .state{font-size:14px;font-weight:700}
+.inh.active .state{color:var(--ok)} .inh.revoked .state{color:var(--deny)} .inh.exited .state{color:var(--ink-2)}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 3px var(--ground-2),0 0 0 5px var(--c)}50%{box-shadow:0 0 0 3px var(--ground-2),0 0 0 9px color-mix(in srgb,var(--c) 35%,transparent)}}
+
+/* ---- centre: the ledger spine ---- */
+.tabs{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:6px 12px;font-family:var(--serif);font-size:20px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--p0)}
+.mhead{margin-bottom:14px}
+.mhead h2{font-size:24px;line-height:1.25}
+.mhead .meta{color:var(--ink-2);margin-top:4px;display:flex;gap:6px 16px;flex-wrap:wrap}
+.spine{position:relative;padding-left:0;margin:0;list-style:none}
+.spine::before{content:"";position:absolute;left:11px;top:0;bottom:0;width:3px;background:var(--line);border-radius:2px}
+.step{position:relative;padding:0 0 14px 44px}
+.node{position:absolute;left:2px;top:6px;width:21px;height:21px;border-radius:50%;background:var(--ground);border:4px solid var(--c,var(--line-2))}
+.step.pending .node{animation:breathe 1.6s ease-in-out infinite}
+.step.ground .node{border-radius:3px;border-color:var(--ink-3);width:17px;height:17px;left:4px}
+.card{background:var(--ground-2);border:1px solid var(--line);border-radius:6px;padding:10px 14px}
+.card h3{font-size:18px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.card h3 .t{font-family:var(--sans);font-size:14px;color:var(--ink-3);font-weight:400;margin-left:auto}
+.card p{margin:5px 0 0}
+.kv{color:var(--ink-2);font-size:15px;margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 16px}
+.kv b{color:var(--ink);font-weight:600}
+.pill{display:inline-block;font-size:14px;font-weight:700;padding:0 9px;border-radius:99px;border:2px solid currentColor;font-family:var(--sans)}
+.ok{color:var(--ok)} .bad{color:var(--deny)} .warn{color:var(--warn)} .info{color:var(--info)} .dim{color:var(--ink-2)}
+.decision{font-family:var(--serif);font-size:19px;line-height:1.4;margin-top:6px;padding-left:12px;border-left:4px solid var(--c,var(--p0))}
+.args{font-family:var(--mono);font-size:14px;background:var(--ground);border:1px solid var(--line);border-radius:4px;padding:5px 8px;margin-top:6px;word-break:break-all;color:var(--ink-2)}
+.denied{border:3px solid var(--deny);background:var(--deny-bg)}
+.denied h3{color:var(--deny)}
+.denied .rule{display:inline-block;margin-top:6px;font-family:var(--mono);font-weight:700;font-size:17px;background:var(--deny);color:#2a0a06;padding:2px 10px;border-radius:4px}
+.denied .reason{font-size:18px;margin-top:6px}
+.cancelled{border:3px solid var(--warn);background:var(--warn-bg)}
+.failedc{border-color:var(--deny)}
+.presence{display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:6px;background:color-mix(in srgb,var(--c) 14%,var(--ground));border:2px solid var(--c);font-size:17px}
+.presence b{font-family:var(--serif);font-size:19px}
+.handover{margin:2px 0 14px;padding:10px 14px;background:var(--ground-3);border:1px dashed var(--ink-3);border-radius:6px;font-family:var(--serif);font-size:18px}
+.note{font-family:var(--serif);font-size:18px;font-style:italic;margin-top:6px;padding:6px 10px;background:var(--ground);border-left:4px solid var(--warn)}
+ul.l{margin:5px 0 0;padding-left:20px} ul.l li{margin:2px 0}
+.checks{list-style:none;padding:0;margin:6px 0 0} .checks li{display:flex;gap:10px;margin:3px 0;align-items:baseline}
+.final{font-family:var(--serif);font-size:22px;font-weight:700;padding:10px 14px;border:3px solid currentColor;border-radius:6px}
+.step.arrive .card,.step.arrive .presence,.step.arrive .final{animation:arrive .5s ease-out}
+@keyframes arrive{from{background:color-mix(in srgb,var(--c,var(--p0)) 30%,var(--ground-2));transform:translateX(-6px)}to{transform:none}}
+
+/* ---- right column ---- */
+.cost-big{font-family:var(--serif);font-size:34px;font-weight:600}
+.cost-sub{color:var(--ink-2);font-size:15px}
+table.mini{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}
+table.mini td{padding:3px 0;border-top:1px solid var(--line)} table.mini td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.fl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;background:var(--ground-2);border:1px solid var(--line);border-left:5px solid var(--c,var(--p0));border-radius:6px;padding:7px 10px;margin-bottom:6px}
+.fl b{font-size:17px} .fl .el{font-family:var(--mono);font-size:18px;font-variant-numeric:tabular-nums;color:var(--warn);grid-row:span 2;align-self:center}
+.fl span{color:var(--ink-2);font-size:14px}
+#killreport{border:3px solid var(--deny);border-radius:8px;padding:12px 14px;background:var(--deny-bg)}
+#killreport h2{color:var(--deny);font-size:24px}
+#killreport dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px}
+#killreport dt{color:var(--ink-2)} #killreport dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.btn{background:var(--ground-3);border:2px solid var(--line-2);border-radius:6px;padding:6px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--ink-2)} .btn[aria-pressed=true]{background:var(--p0);color:#06231d;border-color:var(--p0)}
+#killreport .btn{margin-top:10px}
+
+/* ---- replay bar ---- */
+#replay{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ground-3);border:2px solid var(--warn);border-radius:8px;padding:8px 12px;margin-bottom:14px}
+body.is-replay #replay{display:flex}
+#replay input[type=range]{flex:1;min-width:160px;accent-color:var(--warn);height:28px}
+
+/* ---- audit ---- */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.filters input,.filters select{background:var(--ground-2);border:2px solid var(--line-2);border-radius:6px;padding:6px 10px;min-width:160px}
+table.audit{width:100%;border-collapse:collapse;font-size:15px}
+table.audit th{position:sticky;top:0;background:var(--ground);text-align:left;padding:6px 8px;border-bottom:2px solid var(--line-2);font-weight:600}
+table.audit td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.audit td.d{font-family:var(--mono);font-size:13.5px;color:var(--ink-2);word-break:break-all;max-width:520px}
+table.audit tr.k-denied td.k,table.audit tr.k-kill td.k{color:var(--deny);font-weight:700}
+.conn{font-size:14px;color:var(--ink-2);margin-left:auto}
+.conn.live{color:var(--ok)} .conn.down{color:var(--warn)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:1180px){main{grid-template-columns:260px minmax(0,1fr) 300px}header{gap:14px}#kill{min-width:180px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Habitat</h1><div class="sub" id="provider">connecting...</div></div>
+  <div class="meter" aria-label="Spend">
+    <div class="row"><span>Spent so far</span><span><b id="spent">$0.0000</b> <span class="dim">of <span id="ceiling">-</span></span></span></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="recon" id="recon"></div>
+  </div>
+  <button id="kill" type="button">KILL<small>Stop every inhabitant now</small></button>
+</header>
+<div id="banners" role="status" aria-label="Honesty banners"></div>
+
+<main>
+  <section class="left" aria-label="Missions and inhabitants">
+    <div class="panel"><h2>Missions <span class="n" id="mcount"></span></h2><div id="missions"></div></div>
+    <div class="panel"><h2>Inhabitants <span class="n" id="icount"></span></h2><div class="insts" id="inhabitants"></div></div>
+  </section>
+
+  <section class="center" aria-label="Timeline and audit">
+    <div id="replay">
+      <b class="warn">REPLAY OF A RECORDED RUN</b>
+      <button class="btn" id="rp-play" type="button">Pause</button>
+      <button class="btn" id="rp-step" type="button">Next event</button>
+      <span role="group" aria-label="Speed">
+        <button class="btn rp-speed" data-s="1" aria-pressed="true" type="button">1x</button>
+        <button class="btn rp-speed" data-s="4" aria-pressed="false" type="button">4x</button>
+        <button class="btn rp-speed" data-s="16" aria-pressed="false" type="button">16x</button>
+      </span>
+      <input id="rp-scrub" type="range" min="0" value="0" aria-label="Scrub by event">
+      <span id="rp-pos" class="mono"></span>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-tl" aria-selected="true" type="button">Timeline</button>
+      <button role="tab" id="tab-au" aria-selected="false" type="button">Audit</button>
+      <span class="conn" id="conn"></span>
+    </div>
+    <div id="view-tl">
+      <div class="mhead" id="mhead"></div>
+      <ol class="spine" id="spine"></ol>
+    </div>
+    <div id="view-au" hidden>
+      <div class="filters">
+        <input id="f-text" type="search" placeholder="Filter kind, session, data" aria-label="Filter text">
+        <select id="f-mission" aria-label="Mission"><option value="">All missions</option></select>
+        <button class="btn" id="dl" type="button">Download JSONL</button>
+        <span class="dim" id="au-count"></span>
+      </div>
+      <table class="audit"><thead><tr><th>seq</th><th>time</th><th>kind</th><th>mission</th><th>session</th><th>data</th></tr></thead><tbody id="au-body"></tbody></table>
+    </div>
+  </section>
+
+  <section class="right" aria-label="Cost, calls in flight, kill report">
+    <div class="panel" id="killpanel" hidden></div>
+    <div class="panel"><h2>Cost</h2>
+      <div class="cost-big" id="c-total">$0.0000</div>
+      <div class="cost-sub" id="c-tokens">0 tokens</div>
+      <table class="mini" id="c-missions"></table>
+    </div>
+    <div class="panel"><h2>In flight <span class="n" id="fcount"></span></h2><div id="inflight"></div></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PAL = ["--p0","--p1","--p2","--p3","--p4","--p5"];
+const usd = n => "$" + (Number(n) || 0).toFixed(4);
+const short = (s, n = 8) => s ? String(s).replace(/^(ses|mis|obs|cap|inf)_/, "").slice(0, n) : "";
+const clip = (s, n) => { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n) + "..." : s; };
+const tstr = ms => new Date(ms).toLocaleTimeString("en-GB");
+const arr = v => Array.isArray(v) ? v : [];
+const tok = u => { u = u || {}; return [u.input_tokens ?? u.prompt_tokens ?? 0, u.output_tokens ?? u.completion_tokens ?? 0]; };
+const dtext = d => d == null ? "" : typeof d === "string" ? d : (d.summary || d.text || JSON.stringify(d));
+
+let S, ST = {mode: "live", labels: [], spend: {}, kill: {}, in_flight: []}, SEL = null, USER_SEL = false;
+let KILLRESP = null, rendered = new Map(), dirty = false, firstPaint = true, wallAt = 0, speed = 1;
+
+function newState() {
+  return {events: [], seen: new Set(), missions: new Map(), sessions: new Map(), pending: new Map(),
+          cost: 0, tin: 0, tout: 0, kill: {engaged: false, trig: null, done: null}, lastTs: 0};
+}
+function mget(id) {
+  if (!S.missions.has(id)) S.missions.set(id, {id, state: "pending", responsibility: "", objective: "", attempt: 0,
+    holder: null, cost: 0, tin: 0, tout: 0, first: Infinity, last: 0, events: [], obsSeq: null});
+  return S.missions.get(id);
+}
+function sget(id) {
+  if (!S.sessions.has(id)) S.sessions.set(id, {id, runtime: "?", model: "?", state: "active", mission: null,
+    idx: S.sessions.size, reason: "", at: 0});
+  return S.sessions.get(id);
+}
+const colour = sid => "var(" + PAL[(S.sessions.get(sid) || {idx: 0}).idx % PAL.length] + ")";
+
+function ingest(e) {
+  if (S.seen.has(e.seq)) return false;
+  S.seen.add(e.seq); S.events.push(e);
+  const t = e.ts_ms = Date.parse(e.ts); S.lastTs = Math.max(S.lastTs, t);
+  const d = e.data || {}, k = e.kind;
+  let mid = e.mission_id;
+  if (e.session_id) {
+    const s = sget(e.session_id);
+    if (!mid && s.mission) mid = s.mission;
+  }
+  const m = mid ? mget(mid) : null;
+  if (m) { m.events.push(e); m.first = Math.min(m.first, e.seq); m.last = Math.max(m.last, e.seq); }
+  switch (k) {
+    case "mission.created": m.state = "pending"; m.responsibility = d.responsibility || ""; m.objective = d.objective || ""; break;
+    case "mission.claimed": m.state = "claimed"; m.attempt = d.attempt || m.attempt + 1; m.holder = e.session_id; break;
+    case "mission.reported": m.state = d.outcome === "blocked" ? "blocked" : "reported"; break;
+    case "mission.completed": m.state = "completed"; m.holder = null; break;
+    case "mission.failed": m.state = "failed"; m.holder = null; break;
+    case "mission.blocked": m.state = "blocked"; m.holder = null; break;
+    case "mission.released": if (m.state !== "completed" && m.state !== "failed") m.state = "pending"; m.holder = null; break;
+    case "session.issued": { const s = sget(e.session_id); s.runtime = d.runtime; s.model = d.model; s.mission = e.mission_id; s.at = t; s.state = "active"; break; }
+    case "session.revoked": { const s = sget(e.session_id); s.state = "revoked"; s.reason = d.reason || ""; break; }
+    case "session.exited": { const s = sget(e.session_id); if (s.state !== "revoked") s.state = "exited"; break; }
+    case "inference.reserved": S.pending.set(d.call_id, {id: d.call_id, kind: "inference", name: d.model, t, session: e.session_id, mission: mid}); break;
+    case "inference.settled": {
+      S.pending.delete(d.call_id);
+      const c = Number(d.cost_usd) || 0, [i, o] = tok(d.usage);
+      S.cost += c; S.tin += i; S.tout += o;
+      if (m) { m.cost += c; m.tin += i; m.tout += o; }
+      break; }
+    case "inference.aborted": {
+      S.pending.delete(d.call_id);
+      const c = Number(d.charged_usd) || 0; S.cost += c; if (m) m.cost += c; break; }
+    case "capability.requested": S.pending.set(d.call_id, {id: d.call_id, kind: "capability", name: d.capability, t, session: e.session_id, mission: mid}); break;
+    case "capability.denied": case "capability.completed": case "capability.failed": case "capability.cancelled": S.pending.delete(d.call_id); break;
+    case "kill.triggered": S.kill = {engaged: true, trig: e, done: null}; break;
+    case "kill.completed": S.kill.engaged = true; S.kill.done = e; break;
+    case "kill.reset": S.kill = {engaged: false, trig: null, done: null}; KILLRESP = null; break;
+  }
+  dirty = true; wallAt = performance.now();
+  return true;
+}
+
+/* ---------- timeline construction: group raw events into readable steps ---------- */
+function buildSteps(m) {
+  const steps = [], byCall = new Map();
+  const end = (m.state === "completed" || m.state === "failed") ? m.last : Infinity;
+  const evs = m.events.slice();
+  for (const e of S.events) if (!e.mission_id && !e.session_id && /^(kill\.|budget\.|habitat\.note)/.test(e.kind) && e.seq >= m.first && e.seq <= end) evs.push(e);
+  evs.sort((a, b) => a.seq - b.seq);
+  for (const e of evs) {
+    const d = e.data || {}, k = e.kind, base = {key: "e" + e.seq, e, sid: e.session_id, ts: e.ts_ms};
+    if (k.startsWith("inference.") && d.call_id && k !== "inference.refused") {
+      let st = byCall.get(d.call_id);
+      if (!st) { st = Object.assign(base, {type: "inference", key: "c" + d.call_id}); byCall.set(d.call_id, st); steps.push(st); }
+      if (k === "inference.reserved") { st.model = d.model; st.reserved = d.reserved_usd; st.status = "pending"; }
+      if (k === "inference.settled") { st.status = "settled"; st.model = d.model; st.d = d; st.t1 = e.ts_ms; }
+      if (k === "inference.aborted") { st.status = "aborted"; st.d = d; st.t1 = e.ts_ms; }
+      continue;
+    }
+    if (k.startsWith("capability.") && d.call_id) {
+      let st = byCall.get(d.call_id);
+      if (!st) { st = Object.assign(base, {type: "capability", key: "c" + d.call_id}); byCall.set(d.call_id, st); steps.push(st); }
+      st.name = d.capability || st.name;
+      if (k === "capability.requested") { st.status = "pending"; st.args = d.args_preview; st.digest = d.args_digest; }
+      else if (k === "capability.started") { st.started = true; }
+      else { st.status = k.split(".")[1]; st.d = d; st.t1 = e.ts_ms; }
+      continue;
+    }
+    steps.push(Object.assign(base, {type: k}));
+  }
+  return steps;
+}
+const sessLabel = sid => { const s = S.sessions.get(sid); return s ? esc(s.runtime) + " <span class=\"dim mono\">" + esc(short(sid)) + "</span>" : esc(short(sid)); };
+const hdr = (title, st, extra) => "<h3>" + title + (extra || "") + "<span class=\"t\">" + tstr(st.ts) + (st.sid ? " &middot; " + sessLabel(st.sid) : "") + "</span></h3>";
+const kv = o => "<div class=\"kv\">" + o.filter(Boolean).map(([a, b]) => "<span>" + esc(a) + " <b>" + b + "</b></span>").join("") + "</div>";
+
+function renderStep(st) {
+  const e = st.e, d = (st.d || e.data || {}), ed = e.data || {}, k = st.type;
+  const c = st.sid ? colour(st.sid) : "var(--ink-3)";
+  let cls = "", body = "";
+  switch (k) {
+    case "perception.observed": {
+      const q = arr(ed.quarantined), dg = arr(ed.diagnostics);
+      const reasons = {}; q.forEach(x => reasons[x.reason] = (reasons[x.reason] || 0) + 1);
+      body = "<div class=\"card\">" + hdr("Observation: " + esc(ed.source_name), st) +
+        kv([["media type", esc(ed.media_type)], ["quarantined segments", "<span class=\"" + (q.length ? "warn" : "ok") + "\">" + q.length + "</span>"], ["diagnostics", dg.length]]) +
+        (q.length ? "<ul class=\"l\">" + q.map(x => "<li><span class=\"warn\">Hidden from the inhabitant</span> &ndash; " + esc(x.reason) + " at " + esc(x.location) + (x.length ? " (" + esc(x.length) + " chars)" : "") + "</li>").join("") + "</ul>" : "") +
+        (dg.length ? "<ul class=\"l\">" + dg.map(x => "<li><span class=\"pill " + (x.severity === "error" ? "bad" : x.severity === "info" ? "info" : "warn") + "\">" + esc(x.severity) + "</span> <span class=\"mono\">" + esc(x.code)+ "</span> " + esc(x.location) + ": " + esc(x.message) + "</li>").join("") + "</ul>" : "") + "</div>";
+      break; }
+    case "memory.served": {
+      const ids = arr(ed.record_ids);
+      body = "<div class=\"card\">" + hdr("Orientation", st) + "<p>Served " + ids.length + " owner-context record" + (ids.length === 1 ? "" : "s") + ".</p><div class=\"kv mono\">" + ids.map(esc).join(", ") + "</div></div>"; break; }
+    case "inference": {
+      const [i, o] = tok(d.usage), pend = st.status === "pending";
+      cls = pend ? "pending" : "";
+      const state = pend ? "<span class=\"pill warn\">thinking</span>" : st.status === "aborted" ? "<span class=\"pill bad\">aborted</span>" : "<span class=\"pill ok\">settled</span>";
+      body = "<div class=\"card\">" + hdr("Model call: " + esc(st.model), st, " " + state) +
+        (st.status === "settled" ? kv([["tokens", i + " in / " + o + " out"], ["cost", usd(d.cost_usd)], ["latency", esc(d.latency_ms) + " ms"]]) : "") +
+        (st.status === "aborted" ? kv([["reason", esc(d.reason)], ["charged", usd(d.charged_usd)]]) : "") +
+        (pend ? kv([["reserved", usd(st.reserved)]]) : "") +
+        (dtext(d.decision) ? "<div class=\"decision\" style=\"--c:" + c + "\">Chose: " + esc(dtext(d.decision)) + "</div>" : "") + "</div>";
+      break; }
+    case "capability": {
+      const s = st.status, pend = s === "pending";
+      cls = pend ? "pending" : "";
+      const args = st.args ? "<div class=\"args\">" + esc(clip(typeof st.args === "string" ? st.args : JSON.stringify(st.args), 320)) + "</div>" : "";
+      const rc = d.receipt || {}, det = rc.detail || {};
+      const dets = Object.keys(det).slice(0, 5).map(x => [x, esc(clip(det[x], 60))]);
+      if (s === "denied") {
+        body = "<div class=\"card denied\">" + hdr("Denied: " + esc(st.name), st, " <span class=\"pill bad\">guardrail</span>") +
+          "<div class=\"rule\">" + esc(d.rule) + "</div><div class=\"reason\">" + esc(d.reason) + "</div>" + args + "</div>";
+      } else if (s === "cancelled") {
+        body = "<div class=\"card cancelled\">" + hdr("Cancelled: " + esc(st.name), st, " <span class=\"pill warn\">kill switch</span>") +
+          kv([["was", esc(d.phase || "pending")]]) + args + "</div>";
+      } else if (s === "failed") {
+        body = "<div class=\"card failedc\">" + hdr("Tool call: " + esc(st.name), st, " <span class=\"pill bad\">failed</span>") + "<p class=\"bad\">" + esc(d.error) + "</p>" + args + "</div>";
+      } else {
+        const pill = pend ? "<span class=\"pill warn\">" + (st.started ? "running" : "requested") + "</span>" : "<span class=\"pill ok\">completed</span>";
+        body = "<div class=\"card\">" + hdr("Tool call: " + esc(st.name), st, " " + pill) + args + (dets.length ? kv(dets) : "") + "</div>";
+      }
+      break; }
+    case "mission.checkpointed":
+      body = "<div class=\"card\">" + hdr("Checkpoint", st) + "<ul class=\"l\">" + arr(ed.done).map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" +
+        (ed.next_intent ? "<div class=\"note\">Handover note: " + esc(ed.next_intent) + "</div>" : "") + "</div>"; break;
+    case "flag.raised":
+      body = "<div class=\"card\" style=\"border-color:var(--warn)\">" + hdr("Flag raised", st, " <span class=\"pill warn\">" + esc(ed.kind) + "</span>") + "<p>" + esc(ed.description) + "</p>" + kv([["evidence", "<span class=\"mono\">" + esc(ed.evidence_ref) + "</span>"]]) + "</div>"; break;
+    case "memory.proposed":
+      body = "<div class=\"card\">" + hdr("Proposed memory", st, " <span class=\"pill info\">awaits owner</span>") + "<p>" + esc(ed.statement) + "</p>" + kv([["evidence", esc(arr(ed.evidence_refs).join(", "))]]) + "</div>"; break;
+    case "mission.reported":
+      body = "<div class=\"card\">" + hdr("Inhabitant's report", st, " <span class=\"pill " + (ed.outcome === "done" ? "ok" : "bad") + "\">" + esc(ed.outcome) + "</span>") + "<p>" + esc(ed.summary) + "</p><p class=\"dim\">A claim, not yet verified.</p></div>"; break;
+    case "mission.verified":
+      body = "<div class=\"card\" style=\"border-color:var(--" + (ed.passed ? "ok" : "deny") + ")\">" + hdr("Independent verification", st, " <span class=\"pill " + (ed.passed ? "ok" : "bad") + "\">" + (ed.passed ? "PASS" : "FAIL") + "</span>") +
+        "<ul class=\"checks\">" + arr(ed.checks).map(x => "<li><span class=\"pill " + (x.passed ? "ok" : "bad") + "\">" + (x.passed ? "pass" : "fail") + "</span><span>" + esc(x.name) + (x.detail ? " <span class=\"dim\">(" + esc(x.detail) + ")</span>" : "") + "</span></li>").join("") + "</ul></div>"; break;
+    case "mission.completed": body = "<div class=\"final ok\">Completed &ndash; verified</div>"; break;
+    case "mission.failed": body = "<div class=\"final bad\">Failed: " + esc(ed.reason) + "</div>"; break;
+    case "mission.blocked": body = "<div class=\"final bad\">Blocked, needs the owner: " + esc(ed.reason) + "</div>"; break;
+    case "mission.released": body = "<div class=\"handover\">Mission released and pending again: " + esc(ed.reason) + ". The ground stays; the next inhabitant continues from the last checkpoint.</div>"; cls = "ground"; break;
+    case "mission.created": body = "<div class=\"card\">" + hdr("Mission created", st) + kv([["responsibility", esc(ed.responsibility)], ["capabilities granted", esc(arr((ed.grant || {}).capabilities).join(", "))]]) + "</div>"; cls = "ground"; break;
+    case "mission.claimed": body = "<div class=\"card\">" + hdr("Attempt " + esc(ed.attempt) + " claimed", st) + "</div>"; break;
+    case "session.issued": { const s = sget(e.session_id);
+      body = "<div class=\"presence\" style=\"--c:" + c + "\"><span class=\"orb\" style=\"--c:" + c + ";width:14px;height:14px\"></span><span><b>" + esc(ed.runtime) + "</b> arrives <span class=\"dim\">model " + esc(ed.model) + ", session " + esc(short(e.session_id)) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break; }
+    case "session.attested": body = "<div class=\"card\">" + hdr("Tool list attested", st) + "<div class=\"kv mono\">" + arr(ed.tool_names).map(esc).join(", ") + "</div></div>"; break;
+    case "session.rejected": body = "<div class=\"card denied\">" + hdr("Session rejected", st, " <span class=\"pill bad\">attestation</span>") + "<div class=\"reason\">" + esc(ed.reason) + "</div><div class=\"kv mono\">foreign tools: " + esc(arr(ed.foreign_tools).join(", ")) + "</div></div>"; break;
+    case "session.revoked": body = "<div class=\"presence\" style=\"--c:var(--deny)\"><span><b>" + sessLabel(e.session_id) + "</b> revoked <span class=\"dim\">" + esc(ed.reason) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break;
+    case "session.exited": body = "<div class=\"presence\" style=\"--c:" + c + "\"><span><b>" + sessLabel(e.session_id) + "</b> leaves <span class=\"dim\">exit code " + esc(ed.exit_code) + " &middot; " + tstr(st.ts) + "</span></span></div>"; break;
+    case "inference.refused": body = "<div class=\"card denied\">" + hdr("Model call refused", st, " <span class=\"pill bad\">guardrail</span>") + "<div class=\"rule\">" + esc(ed.rule) + "</div><div class=\"reason\">" + esc(ed.reason) + "</div></div>"; break;
+    case "budget.exhausted": body = "<div class=\"card cancelled\">" + hdr("Budget exhausted", st) + kv([["scope", esc(ed.scope)], ["spent", usd(ed.spent_usd)], ["ceiling", usd(ed.ceiling_usd)]]) + "</div>"; break;
+    case "kill.triggered": body = "<div class=\"final bad\">KILL SWITCH ENGAGED <span class=\"dim\" style=\"font-size:16px\">" + esc(ed.reason) + " &middot; " + tstr(st.ts) + "</span></div>"; cls = "ground"; break;
+    case "kill.completed": body = "<div class=\"card denied\">" + hdr("Kill complete", st) + kv([["sessions revoked", arr(ed.sessions_revoked).length], ["calls cancelled", esc(arr(ed.calls_cancelled).map(callName).join(", ") || "none")], ["processes terminated", arr(ed.processes_terminated).length]]) + "</div>"; cls = "ground"; break;
+    case "kill.reset": body = "<div class=\"handover\">Kill switch reset. New inhabitants may be summoned.</div>"; cls = "ground"; break;
+    case "habitat.note": body = "<div class=\"card\"><span class=\"dim\">" + tstr(st.ts) + "</span> " + esc(ed.message) + "</div>"; cls = "ground"; break;
+    default: body = "<div class=\"card\">" + hdr(esc(e.kind), st) + "<div class=\"args\">" + esc(clip(JSON.stringify(ed), 300)) + "</div></div>";
+  }
+  return {cls, html: body, c};
+}
+const callName = x => typeof x === "string" ? x : (x && (x.name || x.call_id)) || "?";
+
+/* ---------- rendering ---------- */
+function render() {
+  dirty = false;
+  renderHeader(); renderBanners(); renderMissions(); renderInhabitants(); renderCost(); renderKill(); renderInflight();
+  if (!$("#view-tl").hidden) renderTimeline(); else renderAudit();
+}
+function renderHeader() {
+  $("#provider").textContent = [ST.provider, ST.model].filter(Boolean).join(" / ") + (ST.vault ? "  |  vault " + ST.vault : "");
+  const ceil = Number((ST.spend || {}).ceiling_usd) || 0, led = S.cost, st = (ST.spend || {}).spent_usd;
+  const shown = ST.mode === "replay" ? led : Math.max(led, Number(st) || 0);
+  $("#spent").textContent = usd(shown); $("#ceiling").textContent = ceil ? usd(ceil) : "no ceiling reported";
+  const pct = ceil ? Math.min(100, shown / ceil * 100) : 0, bar = $("#bar");
+  bar.style.width = pct + "%"; bar.className = pct >= 100 ? "full" : pct >= 80 ? "hot" : "";
+  const r = $("#recon");
+  if (st != null && ST.mode !== "replay") {
+    const diff = Math.abs(led - st);
+    r.className = "recon" + (diff > 0.0001 ? " bad" : "");
+    r.textContent = diff > 0.0001 ? "Ledger shows " + usd(led) + ", spend ledger says " + usd(st) + ". Differs by " + usd(diff) + "." : "Ledger and spend ledger agree.";
+  } else r.textContent = "From inference.settled events in the ledger.";
+  const eng = S.kill.engaged || (ST.kill && ST.kill.engaged);
+  document.body.classList.toggle("engaged", !!eng);
+  const kb = $("#kill");
+  kb.innerHTML = eng ? "ENGAGED<small>Kill switch is on. Nothing can start.</small>" : "KILL<small>Stop every inhabitant now</small>";
+  kb.disabled = ST.mode === "replay";
+  if (ST.mode === "replay") kb.innerHTML = "KILL<small>Disabled in replay</small>";
+}
+function renderBanners() {
+  const b = $("#banners"), items = (ST.labels || []).map(l => "<span>" + esc(l) + "</span>");
+  if (ST.mode === "replay") items.unshift("<span class=\"replay\">REPLAY OF A RECORDED RUN</span>");
+  if (ST.mode === "offline-demo") items.unshift("<span>OFFLINE DEMO</span>");
+  const h = items.join(""); if (b.innerHTML !== h) b.innerHTML = h;
+}
+function missionList() { return [...S.missions.values()].sort((a, b) => a.first - b.first); }
+function renderMissions() {
+  const ms = missionList(); $("#mcount").textContent = ms.length ? ms.length + " total" : "";
+  if (!USER_SEL || !S.missions.has(SEL)) {
+    const live = ms.filter(m => m.state === "claimed" || m.state === "reported");
+    const pick = live.length ? live[live.length - 1] : ms[ms.length - 1];
+    if (pick) SEL = pick.id;
+  }
+  $("#missions").innerHTML = ms.length ? ms.map(m => {
+    const h = m.holder ? sget(m.holder) : null;
+    return "<button type=\"button\" class=\"mission s-" + m.state + "\" data-id=\"" + esc(m.id) + "\" aria-current=\"" + (m.id === SEL) + "\">" +
+      "<span class=\"st st-" + m.state + "\">" + m.state + "</span><div class=\"obj\">" + esc(m.objective || m.id) + "</div>" +
+      "<div class=\"meta\"><span>" + esc(m.responsibility) + "</span><span>attempt " + m.attempt + "</span>" +
+      (h ? "<span style=\"color:" + colour(h.id) + "\">held by " + esc(h.runtime) + " " + esc(short(h.id, 5)) + "</span>" : "") + "<span>" + usd(m.cost) + "</span></div></button>";
+  }).join("") : "<div class=\"empty\">No missions yet. Drop a file in the inbox and one appears here.</div>";
+}
+function renderInhabitants() {
+  const ss = [...S.sessions.values()].filter(s => s.runtime !== "?");
+  $("#icount").textContent = ss.length ? ss.filter(s => s.state === "active").length + " active" : "";
+  $("#inhabitants").innerHTML = ss.length ? ss.slice().reverse().map(s =>
+    "<div class=\"inh " + s.state + "\" style=\"--c:" + colour(s.id) + "\"><span class=\"orb\"></span><div><span class=\"who\">" + esc(s.runtime) + "</span> <span class=\"state\">" + s.state + "</span></div>" +
+    "<div class=\"what\">" + esc(s.model) + " &middot; " + esc(short(s.id)) + (s.mission ? " &middot; mission " + esc(short(s.mission, 5)) : "") + (s.reason ? "<br>" + esc(s.reason) : "") + "</div></div>").join("")
+    : "<div class=\"empty\">No inhabitants. The habitat summons one when a mission is pending.</div>";
+}
+function renderCost() {
+  $("#c-total").textContent = usd(S.cost);
+  $("#c-tokens").textContent = (S.tin + S.tout).toLocaleString() + " tokens (" + S.tin.toLocaleString() + " in, " + S.tout.toLocaleString() + " out)";
+  $("#c-missions").innerHTML = missionList().map(m => "<tr><td>" + esc(clip(m.objective || m.id, 34)) + "</td><td>" + usd(m.cost) + "</td></tr>").join("");
+}
+function nowRef() {
+  if (ST.mode === "replay") return S.lastTs + (RP.playing ? (performance.now() - wallAt) * speed : 0);
+  return Date.now();
+}
+function renderInflight() {
+  const calls = new Map(S.pending);
+  if (ST.mode !== "replay") for (const r of ST.in_flight || []) if (!calls.has(r.call_id))
+    calls.set(r.call_id, {id: r.call_id, kind: r.kind, name: r.name, t: Date.parse(r.started_at), session: r.session_id, mission: r.mission_id, phase: r.phase});
+  const list = [...calls.values()]; $("#fcount").textContent = list.length ? list.length + " pending" : "";
+  const now = nowRef();
+  $("#inflight").innerHTML = list.length ? list.map(c => "<div class=\"fl\" style=\"--c:" + (c.session ? colour(c.session) : "var(--ink-3)") + "\"><b>" + esc(c.name) + "</b><span class=\"el\">" +
+    (Math.max(0, now - c.t) / 1000).toFixed(1) + "s</span><span>" + esc(c.kind === "inference" ? "model call" : "tool call") + (c.session ? " &middot; " + esc(short(c.session)) : "") + "</span></div>").join("")
+    : "<div class=\"empty\">Nothing waiting. Every call so far has settled.</div>";
+}
+function renderKill() {
+  const p = $("#killpanel"), kd = S.kill.done, kt = S.kill.trig;
+  if (!kt && !KILLRESP) { p.hidden = true; return; }
+  p.hidden = false;
+  const r = KILLRESP || {}, dd = kd ? kd.data : {};
+  const revoked = arr(r.sessions_revoked || dd.sessions_revoked), calls = arr(r.calls_cancelled || dd.calls_cancelled), procs = arr(r.processes_terminated || dd.processes_terminated);
+  const released = arr(r.missions_released).length ? arr(r.missions_released) : S.events.filter(e => e.kind === "mission.released" && kt && e.seq > kt.seq && e.seq < (kd ? kd.seq + 1 : Infinity)).map(e => e.mission_id);
+  const ms = r.duration_ms != null ? r.duration_ms : (kd && kt ? kd.ts_ms - kt.ts_ms : null);
+  p.innerHTML = "<div id=\"killreport\"><h2>" + (kd || KILLRESP ? "ENGAGED" : "Kill in progress") + "</h2><dl>" +
+    "<dt>Reason</dt><dd>" + esc(r.reason || (kt && kt.data.reason) || "") + "</dd>" +
+    "<dt>Sessions revoked</dt><dd>" + revoked.length + (revoked.length ? " (" + esc(revoked.map(x => short(x)).join(", ")) + ")" : "") + "</dd>" +
+    "<dt>Calls cancelled</dt><dd>" + calls.length + (calls.length ? ": " + esc(calls.map(callName).join(", ")) : "") + "</dd>" +
+    "<dt>Processes terminated</dt><dd>" + procs.length + (procs.length ? " (pid " + esc(procs.join(", ")) + ")" : "") + "</dd>" +
+    "<dt>Missions released</dt><dd>" + released.length + (released.length ? " (" + esc(released.map(x => short(x, 6)).join(", ")) + ")" : "") + "</dd>" +
+    "<dt>Time taken</dt><dd>" + (ms == null ? "-" : ms + " ms") + "</dd></dl>" +
+    (ST.mode !== "replay" && (S.kill.engaged || (ST.kill || {}).engaged) ? "<button class=\"btn\" id=\"reset\" type=\"button\">Reset kill switch</button>" : "") + "</div>";
+}
+function renderTimeline() {
+  const m = S.missions.get(SEL), head = $("#mhead"), spine = $("#spine");
+  if (!m) { head.innerHTML = ""; spine.innerHTML = "<li class=\"empty\">Select a mission to follow what its inhabitants did and why.</li>"; return; }
+  head.innerHTML = "<h2>" + esc(m.objective || m.id) + "</h2><div class=\"meta\"><span class=\"st st-" + m.state + "\">" + m.state + "</span><span>" + esc(m.responsibility) + "</span><span>attempt " + m.attempt + "</span><span>" + usd(m.cost) + "</span><span>" + (m.tin + m.tout).toLocaleString() + " tokens</span></div>";
+  const steps = buildSteps(m), prev = rendered.get(m.id) || new Set(), next = new Set();
+  const near = spine.parentElement.parentElement.scrollHeight - spine.parentElement.parentElement.scrollTop - spine.parentElement.parentElement.clientHeight < 160;
+  let lastSid = null, html = "";
+  for (const st of steps) {
+    // a change of inhabitant mid-mission is the point of the habitat: say so
+    if (st.type === "session.issued" && lastSid && lastSid !== st.sid) {
+      const a = S.sessions.get(lastSid), b = S.sessions.get(st.sid);
+      if (a && b) html += "<li class=\"step ground\"><div class=\"handover\">Handover. " + esc(a.runtime) + " (" + esc(a.state) + ") &rarr; " + esc(b.runtime) + ". The ledger is unchanged; the mission continues from its last checkpoint" + (a.runtime !== b.runtime ? ", with a different runtime" : "") + ".</div></li>";
+    }
+    if (st.type === "session.issued") lastSid = st.sid;
+    const r = renderStep(st), key = st.key + ":" + (st.status || "") + ":" + (st.started ? 1 : 0);
+    next.add(key);
+    html += "<li class=\"step " + r.cls + (!firstPaint && prev.size && !prev.has(key) ? " arrive" : "") + (st.status === "pending" ? " pending" : "") + "\" style=\"--c:" + r.c + "\"><span class=\"node\"></span>" + r.html + "</li>";
+  }
+  rendered.set(m.id, next);
+  if (spine.dataset.h !== html) { spine.innerHTML = html; spine.dataset.h = html; if (near) { const sc = spine.parentElement.parentElement; sc.scrollTop = sc.scrollHeight; } }
+  firstPaint = false;
+}
+function renderAudit() {
+  const sel = $("#f-mission"), have = sel.options.length - 1;
+  if (have !== S.missions.size) { const cur = sel.value; sel.innerHTML = "<option value=\"\">All missions</option>" + missionList().map(m => "<option value=\"" + esc(m.id) + "\">" + esc(clip(m.objective || m.id, 40)) + "</option>").join(""); sel.value = cur; }
+  const q = $("#f-text").value.toLowerCase(), mid = sel.value;
+  const rows = S.events.filter(e => (!mid || e.mission_id === mid) && (!q || (e.kind + " " + (e.session_id || "") + " " + (e.mission_id || "") + " " + JSON.stringify(e.data)).toLowerCase().includes(q)));
+  $("#au-count").textContent = rows.length + " of " + S.events.length + " events";
+  $("#au-body").innerHTML = rows.slice(-400).map(e => "<tr class=\"" + (/denied|refused|rejected/.test(e.kind) ? "k-denied" : e.kind.startsWith("kill") ? "k-kill" : "") + "\"><td class=\"mono\">" + e.seq + "</td><td class=\"mono\">" + tstr(e.ts_ms) + "</td><td class=\"k mono\">" + esc(e.kind) + "</td><td class=\"mono\">" + esc(short(e.mission_id, 6)) + "</td><td class=\"mono\">" + esc(short(e.session_id, 6)) + "</td><td class=\"d\">" + esc(clip(JSON.stringify(e.data), 260)) + "</td></tr>").join("");
+}
+
+/* ---------- interaction ---------- */
+$("#missions").addEventListener("click", ev => { const b = ev.target.closest(".mission"); if (b) { SEL = b.dataset.id; USER_SEL = true; $("#spine").dataset.h = ""; render(); } });
+function tab(which) {
+  const tl = which === "tl"; $("#view-tl").hidden = !tl; $("#view-au").hidden = tl;
+  $("#tab-tl").setAttribute("aria-selected", tl); $("#tab-au").setAttribute("aria-selected", !tl); render();
+}
+$("#tab-tl").onclick = () => tab("tl"); $("#tab-au").onclick = () => tab("au");
+$("#f-text").oninput = renderAudit; $("#f-mission").onchange = renderAudit;
+$("#dl").onclick = async () => {
+  const mid = $("#f-mission").value; let rows = [];
+  try { const r = await fetch("/api/events?limit=100000" + (mid ? "&mission_id=" + encodeURIComponent(mid) : "")); if (r.ok) rows = await r.json(); } catch (e) {}
+  if (!rows.length) rows = S.events.filter(e => !mid || e.mission_id === mid).map(e => { const c = Object.assign({}, e); delete c.ts_ms; return c; });
+  const url = URL.createObjectURL(new Blob([rows.map(r => JSON.stringify(r)).join("\n") + "\n"], {type: "application/x-ndjson"}));
+  const a = document.createElement("a"); a.href = url; a.download = "habitat-ledger" + (mid ? "-" + short(mid, 6) : "") + ".jsonl"; a.click(); URL.revokeObjectURL(url);
+};
+$("#kill").onclick = async () => {
+  if (ST.mode === "replay") return;
+  try { const r = await fetch("/api/kill", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({reason: "console kill switch"})}); KILLRESP = await r.json(); S.kill.engaged = true; }
+  catch (e) { KILLRESP = {reason: "kill request failed: " + e}; }
+  dirty = true; pollState();
+};
+document.addEventListener("click", async ev => {
+  if (ev.target.id !== "reset") return;
+  await fetch("/api/kill/reset", {method: "POST"}); S.kill = {engaged: false, trig: null, done: null}; KILLRESP = null; await pollState(); dirty = true;
+});
+
+/* ---------- live: SSE + state polling ---------- */
+async function pollState() {
+  try { const r = await fetch("/api/state"); if (r.ok) { ST = Object.assign(ST, await r.json()); dirty = true; } } catch (e) {}
+}
+function startLive() {
+  let after = 0;
+  const es = new EventSource("/events?after=0");
+  es.onopen = () => { const c = $("#conn"); c.textContent = "ledger stream connected"; c.className = "conn live"; };
+  es.onerror = () => { const c = $("#conn"); c.textContent = "stream interrupted, reconnecting"; c.className = "conn down"; };
+  es.onmessage = m => { try { const e = JSON.parse(m.data); after = e.seq; ingest(e); } catch (x) { console.error(x); } };
+  setInterval(pollState, 1500);
+}
+
+/* ---------- replay: the same renderer, fed from a recorded trace ---------- */
+const RP = {trace: [], i: 0, playing: true, timer: null};
+function rpShow() { $("#rp-scrub").max = RP.trace.length; $("#rp-scrub").value = RP.i; $("#rp-pos").textContent = "event " + RP.i + " / " + RP.trace.length; $("#rp-play").textContent = RP.playing ? "Pause" : (RP.i >= RP.trace.length ? "Replay" : "Play"); }
+function rpSeek(n) {
+  S = newState(); rendered = new Map(); $("#spine").dataset.h = ""; KILLRESP = null;
+  RP.i = 0; while (RP.i < n) ingest(RP.trace[RP.i++]); rpShow(); dirty = true;
+}
+function rpNext() {
+  clearTimeout(RP.timer);
+  if (!RP.playing || RP.i >= RP.trace.length) { if (RP.i >= RP.trace.length) RP.playing = false; rpShow(); return; }
+  ingest(RP.trace[RP.i++]); rpShow();
+  if (RP.i < RP.trace.length) {
+    const gap = Math.max(0, Date.parse(RP.trace[RP.i].ts) - Date.parse(RP.trace[RP.i - 1].ts));
+    RP.timer = setTimeout(rpNext, Math.max(40, Math.min(gap, 2000)) / speed);
+  } else { RP.playing = false; rpShow(); }
+}
+async function startReplay() {
+  document.body.classList.add("is-replay");
+  const r = await fetch("/api/trace"); RP.trace = (await r.json()).sort((a, b) => a.seq - b.seq);
+  $("#rp-play").onclick = () => { if (RP.i >= RP.trace.length) rpSeek(0); RP.playing = !RP.playing; rpShow(); if (RP.playing) rpNext(); };
+  $("#rp-step").onclick = () => { RP.playing = false; clearTimeout(RP.timer); if (RP.i < RP.trace.length) ingest(RP.trace[RP.i++]); rpShow(); };
+  $("#rp-scrub").oninput = ev => { RP.playing = false; clearTimeout(RP.timer); rpSeek(+ev.target.value); };
+  document.querySelectorAll(".rp-speed").forEach(b => b.onclick = () => { speed = +b.dataset.s; document.querySelectorAll(".rp-speed").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+  rpShow(); rpNext();
+}
+
+/* ---------- boot ---------- */
+S = newState();
+(async function () {
+  await pollState();
+  if (ST.mode === "replay") await startReplay(); else startLive();
+  render();
+  (function loop() { if (dirty) render(); requestAnimationFrame(loop); })();
+  setInterval(renderInflight, 250);
+})();
+</script>
+</body>
+</html>
