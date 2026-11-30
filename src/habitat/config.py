@@ -35,9 +35,19 @@ class Settings:
     port: int = 8642
 
     # inference provider — explicit, never inferred
-    provider: str = "none"                         # "openai" | "none"
+    provider: str = "none"                         # "openai" | "openai-compatible" | "anthropic" (declared only) | "none"
     openai_api_key: str | None = None
     openai_base_url: str = "https://api.openai.com/v1"
+    # "openai-compatible" provider (see habitat.gateway.providers and docs/adr/0013): any endpoint speaking the
+    # Responses dialect. The key itself is read from the env var *named* by provider_api_key_env.
+    provider_base_url: str | None = None
+    provider_api_key_env: str | None = None
+    provider_api_key: str | None = field(default=None, repr=False)
+    provider_models: list[str] = field(default_factory=list)
+    provider_price_in: float | None = None         # US dollars per 1M tokens
+    provider_price_cached: float | None = None
+    provider_price_out: float | None = None
+    provider_unmetered: bool = False
     model: str = "gpt-6.2-sol"
     reasoning_effort: str = "medium"
     max_output_tokens: int = 6000
@@ -109,6 +119,21 @@ class Settings:
             proactive=env.get("HABITAT_PROACTIVE", "1") not in ("0", "false", "no"),
             keenable_api_key=env.get("KEENABLE_API_KEY") or None,
         )
+        s.provider_base_url = env.get("HABITAT_PROVIDER_BASE_URL") or None
+        s.provider_api_key_env = env.get("HABITAT_PROVIDER_API_KEY_ENV") or None
+        if s.provider_api_key_env:
+            s.provider_api_key = env.get(s.provider_api_key_env) or None
+        s.provider_models = [m.strip() for m in env.get("HABITAT_PROVIDER_MODELS", "").split(",") if m.strip()]
+        for attr, name in (("provider_price_in", "HABITAT_PROVIDER_PRICE_IN"),
+                           ("provider_price_cached", "HABITAT_PROVIDER_PRICE_CACHED"),
+                           ("provider_price_out", "HABITAT_PROVIDER_PRICE_OUT")):
+            raw = env.get(name)
+            if raw:
+                try:
+                    setattr(s, attr, float(raw))
+                except ValueError:
+                    setattr(s, attr, float("nan"))   # rejected (fail closed) by habitat.gateway.resolve_provider
+        s.provider_unmetered = env.get("HABITAT_PROVIDER_UNMETERED", "0") in ("1", "true", "yes")
         if env.get("HABITAT_SPEND_STORE"):
             s.spend_store = Path(env["HABITAT_SPEND_STORE"])
         return s
