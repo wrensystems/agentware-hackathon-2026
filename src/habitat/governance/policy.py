@@ -18,7 +18,7 @@ from habitat.contracts.common import utcnow
 from habitat.contracts.governance import MissionFacts, PolicyDecision, Session, SessionRegistry
 from habitat.contracts.missions import Mission, MissionService, MissionState
 
-from .egress import credential_shaped, leaks_protected, private_host
+from .egress import credential_shaped, leaks_protected, private_host, carries_identifier
 
 MAX_PATH = 240
 MAX_COMPONENT = 120
@@ -254,6 +254,12 @@ class HabitatPolicy:
         self._no_protected(mission, query)
         if credential_shaped(query):
             _deny("egress.credential_shape", "The query contains credential-shaped text; it will not be sent out.")
+        if carries_identifier(query, self._facts.identifiers(mission.id)):
+            _deny(
+                "egress.source_identifier",
+                "The query contains a reference code or number copied from the source. Identifiers from a source "
+                "are not sent to outside search. Search by topic instead.",
+            )
 
     def _cap_web_fetch(self, session: Session, mission: Mission, args: dict[str, Any]) -> None:
         if not mission.grant.web_fetch:

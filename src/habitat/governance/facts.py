@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS gov_fact_protected (
 """
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
+_IDENTIFIER_ORIGIN = "source-identifier"   # kept out of web egress only; see MissionFacts.note_source
 
 
 def normalise_url(url: str) -> str | None:
@@ -90,5 +91,18 @@ class SqliteMissionFacts:
                 )
 
     def protected(self, mission_id: str) -> list[str]:
-        rows = self._db.query("SELECT text FROM gov_fact_protected WHERE mission_id = ? ORDER BY added_at", (mission_id,))
+        rows = self._db.query(
+            "SELECT text FROM gov_fact_protected WHERE mission_id = ? AND origin != ? ORDER BY added_at",
+            (mission_id, _IDENTIFIER_ORIGIN))
+        return [r["text"] for r in rows]
+
+    def note_source(self, mission_id: str, text: str) -> None:
+        from .egress import identifier_tokens
+
+        self.add_protected(mission_id, sorted(identifier_tokens(text)), origin=_IDENTIFIER_ORIGIN)
+
+    def identifiers(self, mission_id: str) -> list[str]:
+        rows = self._db.query(
+            "SELECT text FROM gov_fact_protected WHERE mission_id = ? AND origin = ? ORDER BY text",
+            (mission_id, _IDENTIFIER_ORIGIN))
         return [r["text"] for r in rows]
