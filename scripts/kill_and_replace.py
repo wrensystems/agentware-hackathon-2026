@@ -35,11 +35,14 @@ async def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("source")
     ap.add_argument("--export", required=True)
-    ap.add_argument("--kill-after", default="vault_write_note", help="capability whose completion triggers the kill")
+    ap.add_argument("--kill-after", help="capability whose completion triggers the kill "
+                                         "(default: vault_write_note live, source_read with --offline)")
     ap.add_argument("--offline", action="store_true")
     ap.add_argument("--profile", default="researcher")
     args = ap.parse_args()
 
+    # The scripted inhabitant finishes within milliseconds of writing, so offline the trigger is earlier.
+    args.kill_after = args.kill_after or ("source_read" if args.offline else "vault_write_note")
     s = Settings.from_env()
     s.home = Path(tempfile.mkdtemp(prefix="kill-and-replace-"))
     s.port = 8659
@@ -69,6 +72,8 @@ async def main() -> int:
                 await asyncio.sleep(0.01)
             report = await habitat.kill.trigger(reason=f"demonstration: kill switch pressed right after {args.kill_after}",
                                                 actor="owner")
+            if not report.sessions_revoked:
+                print("note: the inhabitant had already finished when the switch was triggered; nothing was running to stop")
             print("KILL:", json.dumps({"sessions_revoked": len(report.sessions_revoked),
                                        "calls_cancelled": [f"{c.kind}:{c.name}" for c in report.calls_cancelled],
                                        "processes_terminated": len(report.processes_terminated),

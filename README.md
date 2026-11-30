@@ -15,7 +15,7 @@ involved. The short version: agents are replaceable; state, authority and eviden
 ```mermaid
 flowchart LR
     subgraph P["Inhabitant process (short-lived, one per attempt)"]
-        R["Runtime loop<br/>(OpenAI Agents SDK, reference loop, or scripted)"]
+        R["Runtime loop<br/>(OpenAI Agents SDK, PydanticAI, reference loop, or scripted)"]
     end
     subgraph H["Habitat (one Python process, one SQLite file)"]
         MCP["MCP surface /mcp<br/>12 tools: action"]
@@ -112,6 +112,9 @@ Real model-backed traces (`gpt-6.2-sol` through the gateway) are in `traces/live
 | `02-newsletter-web-verification.openai-agents.jsonl` | Web verification through Keenable's keyless endpoints: six real sources fetched and cited, a false claim refuted, two URLs the model composed itself refused by `egress.url_provenance`. US$0.13. |
 | `03-kill-and-cross-runtime-replacement.jsonl` | The kill switch triggered just after the note was written (47 ms, in-flight model call cancelled); the reference runtime finishes the mission without writing a second note. Produced by `scripts/kill_and_replace.py`. |
 | `04-console-kill-during-research-then-reference-runtime.jsonl` | The same thing done by hand in the console: KILL pressed mid-research (16 ms), Reset, and the reference runtime completes the mission. |
+
+| `05-transcript.pydantic-ai.jsonl` | A mission done by a third runtime, PydanticAI, with no change to the habitat. US$0.05. |
+| `06-kill-then-pydantic-ai-finishes.jsonl` | The Agents SDK runtime killed after writing the note (30 ms); PydanticAI, a framework from a different vendor, finishes the mission. One note, verified. |
 
 For example: `habitat replay traces/live/02-newsletter-web-verification.openai-agents.jsonl`.
 
@@ -222,8 +225,8 @@ results file says what broke, what was changed, and keeps both sets of traces. T
   not the internet.
 - **The world is fictional.** Both owner profiles (researcher, operator) and their vaults are synthetic.
 - **Replacement is across runtimes, not providers.** A replacement inhabitant is a different loop implementation
-  (Agents SDK, then the framework-free reference loop), but both think through the same gateway and the same
-  OpenAI model.
+  (the OpenAI Agents SDK, the framework-free reference loop, or PydanticAI), but all of them think through the same
+  gateway and the same OpenAI model.
 - **One mission at a time.** The supervisor runs missions sequentially in one process.
 - **The kill switch cannot undo what landed.** A note already committed stays committed; tokens generated before
   an abort may be billed (the gateway keeps the full reservation as spent in that case).

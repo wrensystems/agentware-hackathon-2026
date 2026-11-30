@@ -22,6 +22,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+# A third-party inhabitant runtime of different lineage. Optional; nothing else depends on it.
+pydantic-ai = ["pydantic-ai-slim[openai,mcp]>=2.77,<3"]
 
 [project.scripts]
 habitat = "habitat.cli:main"

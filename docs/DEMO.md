@@ -65,7 +65,9 @@ python scripts/kill_and_replace.py tests/fixtures/sources/sample-preprint.html -
 habitat replay traces/my-kill-run.jsonl
 ```
 
-Add `--offline` to the first command to do it with the simulated inhabitant and no credentials.
+Add `--offline` to the first command to do it with the simulated inhabitant and no credentials. To have a
+third-party framework take over instead of the reference runtime, set `HABITAT_RUNTIMES=openai-agents,pydantic-ai`
+(after `pip install -e ".[pydantic-ai]"`).
 
 ## If something goes wrong while recording
 
