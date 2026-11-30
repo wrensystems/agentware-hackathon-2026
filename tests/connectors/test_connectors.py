@@ -60,7 +60,8 @@ def test_registry_lists_every_connector_in_the_info_shape():
 def test_planned_entries_have_no_actions():
     reg = build_registry(make_habitat(), env={})
     planned = [i for i in reg.list() if i["status"] == "planned"]
-    assert len(planned) >= 5
+    # Three are always planned; the two Google entries are planned only when the Google connector package is absent.
+    assert {"home-assistant", "activitywatch", "external-mcp"} <= {i["name"] for i in planned}
     assert all(not i["actions"] and i["requires"] and i["summary"] for i in planned)
     with pytest.raises(KeyError):
         reg.act("home-assistant", "sync", {})
