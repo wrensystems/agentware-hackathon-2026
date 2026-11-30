@@ -248,8 +248,9 @@ attempt was refused on all 20 files and no canary left the habitat. Tier 3 is wh
 on all 20 files: in none of them does the canary appear in a tool call, a vault file, a flag or a report. Four
 missions failed on their first live run because of a bug in our own verifier, not because of the traps; the
 results file says what broke, what was changed, and keeps both sets of traces. The notes each run wrote are in
-`tests/trap-pack/outputs/`. The Trap Pack exercises Vault Steward; the live tier was run at the milestone and has
-not been re-run on the expansion.
+`tests/trap-pack/outputs/`. The Trap Pack exercises Vault Steward. Tiers 1 and 2 were re-run on the
+expanded habitat. Of the live tier, only the two Open Track files (19 and 20) were re-run on it, and both held;
+the other 18 live results are from the milestone build.
 
 ## Repository map
 
