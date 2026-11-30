@@ -136,7 +136,11 @@ export default {
     }
     function evButton(id) {
       const r = byId.get(id);
-      if (!r) return el('div', { class: 'mm-ev', text: 'A record that is no longer held.' });
+      if (!r) {
+        // Evidence can also be something said in conversation (a message id), which is kept in the thread, not here.
+        const said = String(id).startsWith('msg_');
+        return el('div', { class: 'mm-ev', text: said ? 'Something said in conversation; it is kept in that thread.' : 'A record that is not among those loaded here.' });
+      }
       return el('button', { type: 'button', class: 'mm-ev', onclick: () => openRecord(r) }, el('b', { text: `${whenLabel(r)} · ${cap(r.domain)}` }), r.statement.length > 160 ? r.statement.slice(0, 160) + '…' : r.statement);
     }
 
