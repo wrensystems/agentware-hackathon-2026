@@ -2,7 +2,7 @@
 // The runtime may change between turns; the conversation and the habitat do not.
 
 const CSS = `
-.v-conversation { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--s6); height: 100%; max-width: 1180px; padding-top: var(--s3); padding-bottom: 0; }
+.v-conversation { display: grid; grid-template-columns: clamp(248px, 19vw, 360px) minmax(0, 1fr); gap: clamp(32px, 3vw, 64px); height: 100%; padding-top: var(--s3); padding-bottom: 0; }
 .v-conversation .threads { display: flex; flex-direction: column; min-height: 0; padding-top: var(--s4); }
 .v-conversation .threads .list { overflow-y: auto; margin-top: var(--s4); display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--s5); }
 .v-conversation .threads .eyebrow { margin: var(--s4) var(--s3) var(--s2); }
@@ -12,13 +12,13 @@ const CSS = `
 .v-conversation .th b { font-weight: 550; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .th span { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.v-conversation .pane > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); max-width: var(--measure); }
+.v-conversation .pane > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); max-width: var(--measure); width: 100%; margin-inline: auto; }
 .v-conversation .pane > header > div { min-width: 0; } .v-conversation .pane > header .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane > header .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .v-conversation .who-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
 .v-conversation .who-next select { font: inherit; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 8px; cursor: pointer; }
-.v-conversation .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s5) 0 var(--s5); }
-.v-conversation .msgs { max-width: var(--measure); display: flex; flex-direction: column; gap: var(--s5); }
+.v-conversation .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: var(--s5) 0 var(--s5); }
+.v-conversation .msgs { max-width: var(--measure); width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: var(--s5); }
 .v-conversation .m { animation: rise 220ms var(--ease); }
 .v-conversation .m.owner { align-self: flex-end; max-width: 78%; background: var(--surface-2); border-radius: var(--r2) var(--r2) 4px var(--r2); padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .v-conversation .m.inhabitant .text { font-size: 16px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 66ch; }
@@ -37,18 +37,21 @@ const CSS = `
 .v-conversation .ask { background: var(--attention-soft); border-radius: var(--r2); padding: var(--s4) var(--s5); display: grid; gap: var(--s3); max-width: 66ch; }
 .v-conversation .ask p { font-family: var(--font-display); font-size: 17px; line-height: 1.4; }
 .v-conversation .ask small { color: var(--ink-2); font-size: 13px; }
-.v-conversation .composer { max-width: var(--measure); padding: var(--s3) 0 var(--s4); }
+.v-conversation .composer { max-width: var(--measure); width: 100%; margin-inline: auto; padding: var(--s3) 0 var(--s4); }
 .v-conversation .composer .box { display: flex; align-items: flex-end; gap: var(--s2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r3); padding: 8px 8px 8px 18px; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .v-conversation .composer .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .v-conversation .composer textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15.5px; line-height: 1.5; color: var(--ink); padding: 6px 0; max-height: 180px; }
 .v-conversation .composer .hint { font-size: 11.5px; color: var(--ink-3); margin: 6px 18px 0; }
-.v-conversation .readonly { max-width: var(--measure); padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+.v-conversation .readonly { max-width: var(--measure); width: 100%; margin-inline: auto; padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 .v-conversation .starters { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
 .v-insp-step { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: start; }
 .v-insp-step svg { width: 15px; height: 15px; margin-top: 3px; color: var(--ink-3); }
 .v-insp-step.no svg { color: var(--danger); }
 .v-insp-step small { display: block; color: var(--ink-3); font-size: 12px; overflow-wrap: anywhere; }
 .v-insp-step time { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.v-conversation .ctxcol { display: none; min-height: 0; overflow-y: auto; padding: var(--s5) 0 var(--s6) var(--s6); border-left: 1px solid var(--line); font-size: 13.5px; }
+.v-conversation .ctxcol > .eyebrow { margin-bottom: var(--s4); }
+@media (min-width: 1900px) { .v-conversation { grid-template-columns: clamp(248px, 17vw, 340px) minmax(0, 1fr) clamp(340px, 21vw, 440px); } .v-conversation .ctxcol { display: block; } }
 @media (max-width: 1100px) { .v-conversation { grid-template-columns: 200px minmax(0, 1fr); gap: var(--s5); } }
 @media (max-width: 760px) { .v-conversation { grid-template-columns: 1fr; } .v-conversation .threads { display: none; } }
 `;
@@ -90,7 +93,14 @@ export default {
     const whoNext = h('label', { class: 'who-next' }, 'Who answers next', rtSel);
     const msgs = h('div', { class: 'msgs' }); const scroll = h('div', { class: 'scroll' }, msgs);
     const foot = h('div');
-    root.append(side, h('div', { class: 'pane' }, h('header', null, h('div', null, titleEl, subEl), whoNext), scroll, foot));
+    const ctxBody = h('div'); let ctxFor = null;
+    const ctxCol = h('aside', { class: 'ctxcol', 'aria-label': 'About the latest reply' }, h('p', { class: 'eyebrow', text: 'The latest reply' }), ctxBody);
+    root.append(side, h('div', { class: 'pane' }, h('header', null, h('div', null, titleEl, subEl), whoNext), scroll, foot), ctxCol);
+    function renderCtx() {
+      const m = [...messages].reverse().find((x) => x.role === 'inhabitant' && x.mission_id);
+      const key = m ? m.id : (cur ? 'none:' + cur.id : 'none'); if (key === ctxFor) return; ctxFor = key;
+      ctxBody.replaceChildren(m ? didBody(m) : h('p', { class: 'empty', text: 'When an inhabitant replies, what it did to answer appears here: the actions it took through the habitat, what was refused, and what it cost.' }));
+    }
 
     const ta = h('textarea', { rows: 1, placeholder: 'Say something to whoever is inhabiting…', 'aria-label': 'Message', onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }, oninput: grow });
     const sendBtn = h('button', { class: 'btn primary', type: 'button', onclick: send }, 'Send');
@@ -140,7 +150,7 @@ export default {
           : h('div', { class: 'empty' }, h('strong', { text: 'A new conversation' }), 'Whoever inhabits can look at your calendar, tasks, records and the simulated home within what the habitat grants, and will say when something is beyond that.',
             h('div', { class: 'starters' }, ['How did I sleep this week?', 'What is on my calendar tomorrow?', 'What should I not forget this week?'].map((s) => h('button', { class: 'chip', type: 'button', style: { cursor: 'pointer', border: 0 }, onclick: () => { ta.value = s; grow(); ta.focus(); } }, s)))));
       }
-      msgs.replaceChildren(...out);
+      msgs.replaceChildren(...out); renderCtx();
       if (stick) scroll.scrollTop = scroll.scrollHeight;
     }
     function askCard(a) {
@@ -153,9 +163,9 @@ export default {
       return h('div', { class: 'ask' }, h('span', { class: 'eyebrow', text: 'Needs your decision' }), h('p', { text: describeRequest(a) }), a.reason ? h('small', { text: a.reason }) : null, h('div', { class: 'row' }, allow, refuse, exact));
     }
 
-    async function whatItDid(m) {
-      const body = h('div', { class: 'stack' }, h('span', { class: 'skeleton' }), h('span', { class: 'skeleton', style: { width: '70%' } }));
-      ctx.inspect('What it did', body);
+    function whatItDid(m) { ctx.inspect('What it did', didBody(m)); }
+    function didBody(m) { const body = h('div', { class: 'stack' }, h('span', { class: 'skeleton' }), h('span', { class: 'skeleton', style: { width: '70%' } })); fillDid(m, body); return body; }
+    async function fillDid(m, body) {
       let evs; try { evs = await api(`/api/events?mission_id=${encodeURIComponent(m.mission_id)}&limit=500`); } catch (e) { body.replaceChildren(h('p', { class: 'empty', text: `The record of this turn could not be read: ${e.message}` })); return; }
       const steps = []; let cost = 0, calls = 0, tools = 0, refused = 0; let first = null, last = null;
       for (const ev of evs) {
