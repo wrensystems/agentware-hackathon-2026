@@ -5,6 +5,15 @@ const CSS = `
 .v-automations .m-head{display:flex;flex-direction:column;gap:var(--s3)}
 .v-automations .m-meta{font-size:13px;color:var(--ink-3)}
 .v-automations .m-pro{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s4) 0;display:flex;justify-content:space-between;gap:var(--s4);align-items:baseline;flex-wrap:wrap;color:var(--ink-2)}
+.v-automations .m-list{display:flex;flex-direction:column;min-width:0}
+@media (min-width:1500px){
+.v-automations .m-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--s8);align-items:start}
+.v-automations .m-facts{grid-template-columns:104px minmax(0,1fr)}
+.v-automations .m-run{grid-template-columns:max-content max-content}
+.v-automations .m-run span:nth-child(3){grid-column:1/-1}
+.v-automations .m-top>div:first-child{min-height:132px}
+}
+@media (min-width:2200px){.v-automations .m-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .v-automations .m-item{border-top:1px solid var(--line-strong);padding:var(--s5) 0 var(--s6);display:flex;flex-direction:column;gap:var(--s4)}
 .v-automations .m-item.off .m-name,.v-automations .m-item.off .m-desc{color:var(--ink-3)}
 .v-automations .m-top{display:flex;justify-content:space-between;gap:var(--s5);align-items:flex-start}
@@ -39,7 +48,7 @@ export default {
       const st = document.createElement('style'); st.dataset.view = 'automations'; st.textContent = CSS; document.head.append(st);
     }
     let items = null; let missions = []; let caps = {}; let settings = null; let error = null; let alive = true; let timer = 0;
-    const elPro = h('div', {}); const elList = h('div', {});
+    const elPro = h('div', {}); const elList = h('div', { class: 'm-list' });
     root.append(
       h('div', { class: 'm-head' },
         h('div', { class: 'eyebrow' }, 'Automations'),
