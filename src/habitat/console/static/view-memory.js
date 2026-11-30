@@ -3,7 +3,6 @@
 import { el, sv, dayNum, dayLabel, injectChartCss, kindMark, sourceLabel, whenLabel, KINDS } from '/app/charts.js';
 
 const CSS = `
-section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(--s8)}
 .v-memory .mm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s5);flex-wrap:wrap;margin-bottom:var(--s5)}
 .v-memory .mm-head .lede{max-width:56ch;margin:var(--s2) 0 0}
 .v-memory .mm-acts{display:flex;gap:var(--s2);flex-wrap:wrap}
@@ -11,11 +10,14 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-wait{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s4) 0 var(--s2);margin-bottom:var(--s5)}
 .v-memory .mm-wait h2{margin:0 0 var(--s1)}
 .v-memory .mm-wait>p{color:var(--ink-3);font-size:13px;margin:0 0 var(--s3);max-width:72ch}
-.v-memory .mm-w{display:grid;grid-template-columns:1fr auto;gap:var(--s4);align-items:start;padding:var(--s3) 0;border-top:1px dashed var(--line-strong)}
+.v-memory .mm-wlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 var(--s6)}
+.v-memory .mm-w{display:grid;grid-template-columns:1fr;gap:var(--s3);align-content:space-between;padding:var(--s3) 0 var(--s4);border-top:1px dashed var(--line-strong)}
 .v-memory .mm-w p{margin:var(--s1) 0 0;font-family:var(--font-display);font-size:17px;line-height:1.45;color:var(--ink)}
 .v-memory .mm-w .mm-meta{margin-top:var(--s1)}
 .v-memory .mm-btns{display:flex;gap:var(--s2);flex-wrap:wrap}
-.v-memory .mm-read{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--s6)}
+.v-memory .mm-read{display:grid;grid-template-columns:200px minmax(0,var(--measure,74ch));gap:var(--s6)}
+.v-memory .mm-side{display:none}
+@media (min-width:1700px){.v-memory .mm-read{grid-template-columns:220px minmax(0,var(--measure,74ch)) minmax(360px,1fr);gap:var(--s7)}.v-memory .mm-read .mm-side.mm-side{display:block;position:sticky;top:var(--s4);align-self:start;max-height:calc(100vh - 140px);overflow:auto;border-left:1px solid var(--line);padding-left:var(--s5);max-width:560px}}
 @media (max-width:820px){.v-memory .mm-read{grid-template-columns:1fr}.v-memory .mm-index{position:static}}
 @media (max-width:1180px){.v-memory .mm-conn{grid-template-columns:1fr !important}.v-memory .mm-detail{border-left:0 !important;padding-left:0 !important;border-top:1px solid var(--line);padding-top:var(--s4)}}
 .v-memory .mm-index{list-style:none;margin:0;padding:0;position:sticky;top:var(--s4);align-self:start}
@@ -35,7 +37,7 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-e.mm-small{padding:var(--s2) 0}
 .v-memory .mm-e.mm-small .mm-st{font:14px var(--font-text);color:var(--ink-2);margin:2px 0 0}
 .v-memory .mm-e.mm-prop .mm-st{font-style:italic}
-.v-memory .mm-conn{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:var(--s5);align-items:start}
+.v-memory .mm-conn{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,24vw,440px);gap:var(--s5);align-items:start}
 .v-memory .mm-graph{min-width:0;position:relative}
 .v-memory .mm-graph svg{display:block;overflow:visible}
 .v-memory .mm-lane{stroke:var(--line);stroke-width:1}
@@ -97,7 +99,7 @@ export default {
     injectChartCss();
     if (!document.querySelector('style[data-view="memory"]')) document.head.appendChild(el('style', { 'data-view': 'memory', text: CSS }));
     let alive = true, records = [], byId = new Map(), relExtra = new Map();
-    let tab = 'read', domain = '', kind = '', q = '', limit = 60, selected = null, focusDone = false, ro = null;
+    let tab = 'read', domain = '', kind = '', q = '', limit = 60, selected = null, focusDone = false, ro = null, pinned = null;
     const body = el('div'), waitBox = el('div'), tabs = el('div', { class: 'mm-tabs' });
     root.append(
       el('header', { class: 'mm-head' },
@@ -169,7 +171,9 @@ export default {
           el('p', {}, 'Record ', el('code', { text: r.id })), el('p', {}, 'Subject ', el('code', { text: r.subject || '' })),
           el('p', {}, 'Source ', el('code', { text: r.source || '' })), el('p', {}, 'Stored ', el('code', { text: r.created_at || '' })),
           (r.tags || []).length ? el('p', {}, 'Tags ', el('code', { text: r.tags.join(', ') })) : null));
-      ctx.inspect(r.kind === 'interpretation' ? 'Hypothesis' : (KINDS[r.kind] || {}).name || 'Record', box);
+      const side = tab === 'read' && window.matchMedia('(min-width:1700px)').matches ? body.querySelector('.mm-side') : null;
+      if (side) { pinned = r.id; ctx.closeInspector(); side.replaceChildren(box); side.scrollTop = 0; }
+      else ctx.inspect(r.kind === 'interpretation' ? 'Hypothesis' : (KINDS[r.kind] || {}).name || 'Record', box);
     }
 
     function openAdd() {
@@ -255,13 +259,13 @@ export default {
       waitBox.replaceChildren(el('section', { class: 'mm-wait' },
         el('h2', { class: 'section', text: ps.length === 1 ? 'One hypothesis is waiting for you' : `${ps.length} hypotheses are waiting for you` }),
         el('p', { text: 'Proposed readings are kept apart. Inhabitants are not told them as part of what is known about you unless you accept them.' }),
-        ps.map(r => el('div', { class: 'mm-w' },
+        el('div', { class: 'mm-wlist' }, ps.map(r => el('div', { class: 'mm-w' },
           el('div', {}, el('div', { class: 'mm-meta' }, kindMark(r.kind), el('span', { text: `proposed by ${sourceLabel(r.source)} · ${whenLabel(r)} · confidence ${r.confidence == null ? 'not stated' : Math.round(r.confidence * 100) + '%'}` })),
             el('p', { text: r.statement })),
           el('div', { class: 'mm-btns' },
             el('button', { type: 'button', class: 'btn primary', text: 'Accept', onclick: () => act(r, 'accept') }),
             el('button', { type: 'button', class: 'btn', text: 'Reject', onclick: () => act(r, 'reject') }),
-            el('button', { type: 'button', class: 'btn quiet', text: 'See the evidence', onclick: () => { if ((r.evidence_refs || []).length) { tab = 'conn'; selected = r.id; render(); body.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else openRecord(r); } }))))));
+            el('button', { type: 'button', class: 'btn quiet', text: 'See the evidence', onclick: () => { if ((r.evidence_refs || []).length) { tab = 'conn'; selected = r.id; render(); body.scrollIntoView({ block: 'start', behavior: 'smooth' }); } else openRecord(r); } })))))));
     }
 
     // ---- reading ----------------------------------------------------------------------------------------
@@ -296,11 +300,13 @@ export default {
       const kseg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Kind of record' },
         [['', 'All'], ...Object.entries(KINDS).map(([k, v]) => [k, v.name])].map(([k, label]) => el('button', { type: 'button', 'aria-pressed': String(kind === k), text: label, title: (KINDS[k] || {}).note || '', onclick: () => { kind = k; limit = 60; render(); } })));
       const shown = list.slice(0, limit);
+      const sideCol = el('aside', { class: 'v-memory mm-insp mm-side', 'aria-label': 'Selected record' }, el('p', { class: 'muted', style: 'font-size:14px', text: 'Select an entry to keep it open here, with its source and any hypotheses that cite it.' }));
       body.replaceChildren(el('div', { class: 'mm-read' }, index, el('div', {},
         el('div', { class: 'mm-filters' }, search, kseg),
         el('p', { class: 'mm-count', text: list.length ? `${list.length} ${list.length === 1 ? 'record' : 'records'}, newest first` + (!domain && !needle ? '. Daily measurements are listed under their own territories.' : '') : '' }),
         shown.length ? shown.map(entry) : el('div', { class: 'empty' }, el('p', { text: records.length ? 'Nothing held matches that.' : 'Nothing is held yet. Add something in your own words, or bring in a file.' })),
-        list.length > limit ? el('button', { type: 'button', class: 'btn quiet', style: 'margin-top:var(--s4)', text: `Show more (${list.length - limit} further)`, onclick: () => { limit += 120; render(); } }) : null)));
+        list.length > limit ? el('button', { type: 'button', class: 'btn quiet', style: 'margin-top:var(--s4)', text: `Show more (${list.length - limit} further)`, onclick: () => { limit += 120; render(); } }) : null), sideCol));
+      if (pinned && byId.has(pinned) && window.matchMedia('(min-width:1700px)').matches) openRecord(byId.get(pinned));
     }
 
     // ---- connections ------------------------------------------------------------------------------------
@@ -337,7 +343,7 @@ export default {
       const days = [...evs.values()].map(e => dayNum(e.occurred_at || e.created_at));
       const t0 = Math.min(...days) - 1, t1 = Math.max(...days) + 1;
       function draw() {
-        const W = Math.max(320, Math.floor(graph.clientWidth)), L = 96, Rr = 16, top = 26, relH = 34, laneH = 46;
+        const W = Math.max(320, Math.floor(graph.clientWidth)), L = 96, Rr = 16, top = 26, big = W > 1000, relH = big ? 44 : 34, laneH = big ? 68 : 46;
         const x = d => L + ((d - t0) / Math.max(1, t1 - t0)) * (W - L - Rr);
         // relationship nodes sit above their evidence, at its mean day; staggered into rows when they would collide
         const rn = R.map(r => { const xs = r.evidence_refs.map(id => evs.get(id)).filter(Boolean).map(e => x(dayNum(e.occurred_at || e.created_at))); return { r, x: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : L }; }).sort((a, b) => a.x - b.x);

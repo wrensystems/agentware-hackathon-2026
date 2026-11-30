@@ -133,6 +133,7 @@ export function panel(opts) {
       if (type === 'bar') ticks = ticks.filter(v => v >= 0);
       if (opts.clamp) ticks = ticks.filter(v => v >= opts.clamp[0] && v <= opts.clamp[1]);
       lo = ticks[0]; hi = ticks[ticks.length - 1];
+      if (opts.clamp) { lo = opts.clamp[0]; hi = opts.clamp[1]; ticks = []; for (let v = Math.ceil(lo); v <= hi; v += 1) ticks.push(v); }
       if (lo === hi) hi = lo + 1;
     }
     const y = type === 'span'
