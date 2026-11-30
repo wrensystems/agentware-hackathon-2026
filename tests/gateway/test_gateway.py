@@ -20,7 +20,9 @@ from habitat.contracts import (
     K,
     KillEngaged,
     Mission,
+    MissionState,
     ModelPrice,
+    PolicyDenied,
     Session,
     Unauthorized,
     Usage,
@@ -67,14 +69,26 @@ class FakeSessions:
             raise Unauthorized("no")
         return self.session
 
+    def attest(self, session_id: str, tool_names: list[str], *, permitted: list[str]) -> None:
+        self.attested = list(tool_names)
+        foreign = [n for n in tool_names if n not in permitted]
+        if foreign:
+            self.revoked = True
+            raise PolicyDenied("session.attestation", f"foreign tools: {foreign}")
+
 
 class FakeMissions:
     def __init__(self, budget: Budget) -> None:
         self.mission = Mission(id="mis_1", responsibility="r", objective="o",
-                               grant=Grant(capabilities=[], budget=budget))
+                               grant=Grant(capabilities=["orient", "report", "vault_read", "ok", "a"], budget=budget),
+                               state=MissionState.CLAIMED, lease_session="ses_1")
+        self.renewed = 0
 
     def get(self, mission_id: str) -> Mission:
         return self.mission
+
+    def renew(self, mission_id: str, session_id: str, *, lease_seconds: int = 120) -> None:
+        self.renewed += 1
 
 
 class FakeCalls:
@@ -482,3 +496,35 @@ async def test_refusals_never_429_and_no_key_anywhere(tmp_path):
           await h.post(token="nope")]
     assert all(r.status_code != 429 for r in rs)
     h.assert_no_key_leak(*rs)
+
+
+# -- integration additions: wire-level attestation, closing response, unknown usage ------------------------
+async def test_foreign_tool_name_revokes_the_session_and_nothing_is_forwarded(tmp_path):
+    h = Harness(tmp_path)
+    r = await h.post({"model": MODEL, "input": "hi", "tools": [
+        {"type": "function", "name": "vault_read"}, {"type": "function", "name": "run_shell"}]})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "request.tools_foreign"
+    assert h.upstream.requests == [] and h.sessions.revoked
+
+
+async def test_reported_mission_is_answered_locally_at_no_cost(tmp_path):
+    h = Harness(tmp_path)
+    h.missions.mission.state = MissionState.REPORTED
+    r = await h.post()
+    assert r.status_code == 200 and r.json()["usage"]["total_tokens"] == 0
+    assert h.upstream.requests == [] and h.spend.spent() == 0.0
+
+
+async def test_missing_usage_keeps_the_full_reservation(tmp_path):
+    h = Harness(tmp_path, upstream=Upstream(payload={"id": "resp_1", "output": []}))
+    r = await h.post()
+    assert r.status_code == 200
+    settled = [e for e in h.ledger.events if e.kind == K.INFERENCE_SETTLED][-1]
+    assert settled.data["usage_reported"] is False
+    assert settled.data["cost_usd"] == settled.data["reserved_usd"] > 0
+
+
+async def test_every_model_call_renews_the_mission_lease(tmp_path):
+    h = Harness(tmp_path)
+    await h.post()
+    assert h.missions.renewed == 1
