@@ -37,6 +37,8 @@ from habitat.contracts import (
     new_id,
 )
 
+from .providers import UNMETERED_SOURCE, Provider, ProviderConfigError, provider_credential, resolve_provider
+
 MAX_BODY_BYTES = 2 * 1024 * 1024
 UPSTREAM_TIMEOUT_S = 180.0
 DECISION_TEXT_LIMIT = 2000
@@ -245,10 +247,23 @@ class _Gateway:
         return self._client
 
     def _scrub(self, data: bytes) -> bytes:
-        key = self.settings.openai_api_key
-        if key:
-            data = data.replace(key.encode("utf-8"), b"[redacted]")
+        for key in (self.settings.openai_api_key, self.settings.provider_api_key):
+            if key:
+                data = data.replace(key.encode("utf-8"), b"[redacted]")
         return data
+
+    def _provider(self) -> tuple[Provider | None, str | None]:
+        """The explicitly selected provider and its credential; ``(None, None)`` if unavailable. No fallback."""
+        try:
+            provider = resolve_provider(self.settings)
+        except ProviderConfigError:
+            return None, None
+        if provider is None:
+            return None, None
+        key = provider_credential(self.settings, provider)
+        if provider.credential_required and not key:
+            return None, None
+        return provider, key
 
     def _refuse(self, session: Session | None, status: int, rule: str, message: str) -> JSONResponse:
         self.ledger.append(
@@ -311,8 +326,8 @@ class _Gateway:
         except Unauthorized:
             return self._refuse(None, 401, "auth.unauthorized", "Unknown, revoked or exited session.")
 
-        key = self.settings.openai_api_key
-        if self.settings.provider != "openai" or not key:
+        provider, key = self._provider()
+        if provider is None:
             return self._refuse(
                 session, 403, "provider.unconfigured", "No inference provider is configured for this habitat."
             )
@@ -327,12 +342,16 @@ class _Gateway:
         if not isinstance(body, dict):
             return self._refuse(session, 403, "request.invalid", "Request body must be a JSON object.")
 
+        prices = provider.prices if provider.prices is not None else self.prices
         try:
             forward = police(
-                body, session=session, prices=self.prices, max_output_tokens=self.settings.max_output_tokens
+                body, session=session, prices=prices, max_output_tokens=self.settings.max_output_tokens
             )
         except _Refusal as r:
             return self._refuse(session, r.status, r.rule, r.message)
+        problem = provider.validate(forward)
+        if problem:
+            return self._refuse(session, 403, "provider.validation", problem)
 
         try:
             mission = self.missions.get(session.mission_id)
@@ -372,7 +391,7 @@ class _Gateway:
 
         model: str = forward["model"]
         payload = json.dumps(forward, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        reserved = self.prices.worst_case(
+        reserved = prices.worst_case(
             model, request_bytes=len(payload), max_output_tokens=int(forward["max_output_tokens"])
         )
         try:
@@ -392,13 +411,18 @@ class _Gateway:
             )
             return self._refuse(session, 402, f"budget.{scope}", f"The {scope} spending ceiling would be exceeded.")
 
-        return await self._forward(session, mission.id, model, payload, rid, reserved, key)
+        return await self._forward(session, mission.id, model, payload, rid, reserved, key, provider, prices)
 
     async def _forward(
-        self, session: Session, mission_id: str, model: str, payload: bytes, rid: str, reserved: float, key: str
+        self, session: Session, mission_id: str, model: str, payload: bytes, rid: str, reserved: float,
+        key: str | None, provider: Provider, prices: PriceTable,
     ) -> Response:
         call_id = new_id("inf")
         ids = {"mission_id": mission_id, "session_id": session.id}
+        # Audit: every reservation and settlement names the provider; unmetered inference is labelled as such.
+        tag: dict[str, Any] = {"provider": provider.name}
+        if provider.unmetered_local:
+            tag.update({"metered": False, "metering": UNMETERED_SOURCE})
         settled: list[float] = []
 
         def settle(actual: float | None) -> float:
@@ -408,16 +432,19 @@ class _Gateway:
 
         try:
             self.ledger.append(
-                K.INFERENCE_RESERVED, **ids, data={"call_id": call_id, "model": model, "reserved_usd": reserved}
+                K.INFERENCE_RESERVED, **ids, data={"call_id": call_id, "model": model, "reserved_usd": reserved, **tag}
             )
-            url = self.settings.openai_base_url.rstrip("/") + "/responses"
+            url = provider.base_url.rstrip("/") + "/responses"
+            headers = {"Content-Type": "application/json"}
+            if key:
+                headers["Authorization"] = f"Bearer {key}"
             client = self._client_for_upstream()
 
             async def work() -> httpx2.Response:
                 return await client.post(
                     url,
                     content=payload,
-                    headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                    headers=headers,
                     timeout=UPSTREAM_TIMEOUT_S,
                 )
 
@@ -431,7 +458,7 @@ class _Gateway:
             except asyncio.CancelledError:
                 charged = settle(None)
                 self.ledger.append(
-                    K.INFERENCE_ABORTED, **ids, data={"call_id": call_id, "reason": "cancelled", "charged_usd": charged}
+                    K.INFERENCE_ABORTED, **ids, data={"call_id": call_id, "reason": "cancelled", "charged_usd": charged, **tag}
                 )
                 task = asyncio.current_task()
                 if task is not None and task.cancelling():
@@ -442,7 +469,7 @@ class _Gateway:
                 charged = settle(None)
                 reason = "timeout" if isinstance(e, httpx2.TimeoutException) else f"transport: {type(e).__name__}"
                 self.ledger.append(
-                    K.INFERENCE_ABORTED, **ids, data={"call_id": call_id, "reason": reason, "charged_usd": charged}
+                    K.INFERENCE_ABORTED, **ids, data={"call_id": call_id, "reason": reason, "charged_usd": charged, **tag}
                 )
                 return _error(502, "upstream.unreachable", "The inference provider could not be reached.")
             latency_ms = int((time.monotonic() - started) * 1000)
@@ -453,13 +480,13 @@ class _Gateway:
                     if not isinstance(data, dict):
                         raise ValueError("not an object")
                     usage = _usage(data)
-                    cost = self.prices.cost(model, usage)
+                    cost = prices.cost(model, usage)
                 except Exception:
                     charged = settle(None)
                     self.ledger.append(
                         K.INFERENCE_ABORTED,
                         **ids,
-                        data={"call_id": call_id, "reason": "unreadable upstream response", "charged_usd": charged},
+                        data={"call_id": call_id, "reason": "unreadable upstream response", "charged_usd": charged, **tag},
                     )
                     return _error(502, "upstream.invalid", "The inference provider returned an unreadable response.")
                 # No usage block (or an empty one) means the true cost is unknown: keep the whole reservation
@@ -479,6 +506,7 @@ class _Gateway:
                         "latency_ms": latency_ms,
                         "response_id": data.get("id"),
                         "decision": decision_summary(data),
+                        **tag,
                     },
                 )
                 return Response(content=upstream.content, status_code=200, media_type="application/json")
@@ -496,6 +524,7 @@ class _Gateway:
                     "reserved_usd": reserved,
                     "latency_ms": latency_ms,
                     "error": {"status": status},
+                    **tag,
                 },
             )
             return Response(

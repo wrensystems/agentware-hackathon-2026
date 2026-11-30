@@ -289,6 +289,9 @@ class Habitat:
         threshold over observations, a change in the world. Each reason creates at most one mission, ever."""
         ctx = DetectContext(now=now or datetime.now().astimezone(), memory=self.memory, world=self.world(),
                             events=self.ledger.read)
+        # Unprompted evaluation (no ``only``) is proactivity: the owner's preferences may hold it back. "Run now"
+        # (``only=name``) is the owner asking and bypasses them; a disabled responsibility is still skipped.
+        gate = getattr(self, "proactivity", None) if only is None else None
         created: list[Mission] = []
         for resp in self.responsibilities:
             if resp.detect is None or not self.enabled(resp.name) or (only and resp.name != only):
@@ -301,13 +304,21 @@ class Habitat:
             for hit in hits:
                 if self.db.one("SELECT 1 FROM habitat_triggers WHERE dedupe_key = ?", (hit.dedupe_key,)):
                     continue
+                if gate is not None:
+                    reason = gate.blocked(ctx.now)
+                    if reason:              # the dedupe key stays unconsumed, so it can fire once this lifts
+                        gate.suppressed(reason, ctx.now, responsibility=resp.name, dedupe_key=hit.dedupe_key)
+                        continue
                 mission = self.missions.create(resp.name, objective=hit.objective, dedupe_key=hit.dedupe_key,
                                                context={**hit.context, "trigger_key": hit.dedupe_key})
                 self.db.execute("INSERT OR IGNORE INTO habitat_triggers(dedupe_key, mission_id, responsibility, fired_at)"
                                 " VALUES (?,?,?,?)", (hit.dedupe_key, mission.id, resp.name, utcnow().isoformat()))
                 self.ledger.append(K.TRIGGER_FIRED, mission_id=mission.id,
                                    data={"responsibility": resp.name, "dedupe_key": hit.dedupe_key,
-                                         "objective": hit.objective, "context": hit.context})
+                                         "objective": hit.objective, "context": hit.context,
+                                         "unprompted": only is None})
+                if gate is not None:
+                    gate.record(mission.id, ctx.now, responsibility=resp.name)
                 created.append(mission)
         return created
 
@@ -445,43 +456,45 @@ class Habitat:
         itself, once, and tells the owner in the conversation it came from. No model is involved."""
         if self.approvals is None:
             raise HabitatError("this habitat has no approval store")
-        before = self.approvals.get(approval_id)
         approval = self.approvals.decide(approval_id, granted=granted)
-        if before["state"] != "pending":
-            return approval
-        mission = self.missions.get(approval["mission_id"])
+        if not approval.pop("decided_now", False):
+            return approval                       # already decided, expired, or a concurrent decision won
         thread_id = approval.get("thread_id")
         tool, args = approval["capability"], approval["args"]
 
         def tell(text: str) -> None:
             if self.conversations is not None:
                 target = thread_id or self.conversations.notices().id
-                self.conversations.append(target, role="habitat", text=text, mission_id=mission.id)
+                self.conversations.append(target, role="habitat", text=text, mission_id=approval["mission_id"])
 
         # The habitat's voice carries only habitat-chosen text: never the request's arguments or a refusal reason
         # (which can quote inhabitant-written titles). The approval record holds those for anyone who looks.
         if not granted:
             tell(f"You declined the request to {tool} (approval {approval_id}). Nothing was done.")
             return approval
-        cap = self.capabilities.get(tool)
-        try:
-            session = self.sessions.get(approval["session_id"])
-        except Exception:
-            session = None
-        if cap is None or session is None or self.kill.engaged():
-            why = "the kill switch is engaged" if self.kill.engaged() else "the capability or session is no longer known"
-            self.approvals.used(approval_id, call_id="", outcome=f"not carried out: {why}")
-            tell(f"You approved {tool}, but it was not carried out: {why}.")
+        # Re-check at exercise time, bound to the rule the owner approved (never a blanket bypass).
+        why_not, mission = self._approval_recheck(approval)
+        session = None
+        if why_not is None:
+            try:
+                session = self.sessions.get(approval["session_id"])
+            except Exception:
+                why_not = "the session that asked is no longer known"
+        if why_not is not None:
+            self.approvals.not_exercised(approval_id, reason=why_not)
+            tell(f"You approved the request to {tool} (approval {approval_id}), but the habitat did not carry it "
+                 f"out: {why_not}. Nothing was changed.")
             return self.approvals.get(approval_id)
         call_id = new_id("call")
         idem = digest({"mission": mission.id, "capability": tool, "args": args, "approval": approval_id})
         base = {"call_id": call_id, "capability": tool, "approval_id": approval_id}
         self.ledger.append(K.CAPABILITY_STARTED, mission_id=mission.id, session_id=session.id, actor="owner",
-                           data={**base, "args_preview": _preview(args), "owner_approved": True})
+                           data={**base, "args_preview": _preview(args), "owner_approved": True,
+                                 "approved_rule": approval["rule"]})
         ctx = CapabilityContext(session=session, mission=mission, call_id=call_id, idempotency_key=idem,
                                 owner_approved=True)
         try:
-            result = await cap.execute(ctx, args)
+            result = await self.capabilities[tool].execute(ctx, args)
             self._conclude_call(mission, session, tool, idem, digest(args), base, result, actor="owner")
             outcome = "carried out"
         except HabitatError as exc:
@@ -492,6 +505,50 @@ class Habitat:
              f"You approved the request to {tool} (approval {approval_id}), but it was not carried out; the reason "
              f"is recorded with the approval.")
         return self.approvals.get(approval_id)
+
+    def _approval_recheck(self, approval: dict[str, Any]) -> tuple[str | None, Any]:
+        """Re-evaluate an approved request against the world as it is now. Returns (why_not, mission); why_not is
+        None only when the fresh decision allows it, or refuses it with needs_owner by the SAME rule the owner
+        approved. Any other objection blocks it. Reasons are habitat-chosen text (rule identifiers only, never
+        inhabitant-written arguments or refusal reasons)."""
+        tool, args = approval["capability"], approval["args"]
+        if self.kill.engaged():
+            return "the kill switch is engaged", None
+        if self.approvals is None or not self.approvals.binding_intact(approval):
+            return "the stored request no longer matches what was recorded when it was asked", None
+        cap = self.capabilities.get(tool)
+        if cap is None or tool in ALL_TOOLS:
+            return "that capability is no longer available", None
+        try:
+            mission = self.missions.get(approval["mission_id"])
+        except Exception:
+            return "the mission it came from is no longer known", None
+        if tool not in mission.grant.capabilities:
+            return "the mission's grant no longer includes that capability", mission
+        # Protected content: the common check policy applies to every registered capability's arguments.
+        check = getattr(self.policy, "_no_protected_in_args", None)
+        if check is not None:
+            try:
+                check(mission, args)
+            except Exception as exc:
+                rule = getattr(getattr(exc, "decision", None), "rule", "policy.error")
+                return f"another safeguard now refuses it outright ({rule})", mission
+        rule_fn = getattr(cap, "rule", None)
+        decision = None
+        if rule_fn is not None:
+            try:
+                decision = rule_fn(mission, args)
+            except Exception:
+                return "the request could no longer be evaluated safely", mission
+        if decision is None or decision.allow:
+            return None, mission
+        if decision.needs_owner and decision.rule == approval["rule"]:
+            return None, mission
+        if decision.needs_owner:
+            return (f"things have changed since it was asked: a different safeguard now objects ({decision.rule}), "
+                    f"and your approval covered only {approval['rule']}"), mission
+        return (f"things have changed since it was asked: it is now refused outright ({decision.rule}), "
+                f"for example because what it refers to is gone or different"), mission
 
     # ------------------------------------------------------------------ service tools (habitat state)
     def _observation(self, mission: Mission) -> Observation | None:
@@ -730,6 +787,29 @@ class Habitat:
         return round(sum(e.data.get("cost_usd", 0.0) for e in self.ledger.read(kinds=[K.INFERENCE_SETTLED]))
                      + sum(e.data.get("charged_usd", 0.0) for e in self.ledger.read(kinds=[K.INFERENCE_ABORTED])), 6)
 
+    def _kill_view(self) -> dict[str, Any]:
+        """The kill switch as the interface reads it: running / stopping / stopped, since when, why, and the
+        last report as counts of what the switch recorded (a category it does not record is not shown)."""
+        engaged = self.kill.engaged()
+        stopping = bool(getattr(self.kill, "stopping", lambda: False)())
+        state = "stopping" if stopping else ("stopped" if engaged else "running")
+        kinds = [K.KILL_TRIGGERED, K.KILL_COMPLETED, K.KILL_RESET]
+        events = self.ledger.read(kinds=kinds)
+        last_of = {k: next((e for e in reversed(events) if e.kind == k), None) for k in kinds}
+        trig, done, reset = last_of[K.KILL_TRIGGERED], last_of[K.KILL_COMPLETED], last_of[K.KILL_RESET]
+        since_event = trig if state != "running" else reset
+        report = None
+        if done is not None:
+            data = done.data
+            report = {"at": done.ts.isoformat(), "reason": data.get("reason"),
+                      "duration_ms": data.get("duration_ms"),
+                      "counts": {k: len(v) for k, v in data.items() if isinstance(v, list)}}
+        view: dict[str, Any] = {"engaged": engaged, "state": state,
+                                "since": since_event.ts.isoformat() if since_event else None,
+                                "reason": (trig.data.get("reason") if trig else None) if state != "running" else None,
+                                "last": report}
+        return view
+
     def state(self) -> dict[str, Any]:
         replay = self.mode == "replay"                  # a replay shows a recording; this habitat's own config is moot
         return {
@@ -743,7 +823,7 @@ class Habitat:
             "spend": {"spent_usd": round(self.spend.spent(), 6), "ceiling_usd": self.spend.ceiling(),
                       "this_habitat_usd": self.this_habitat_spend()},
             "prices_source": self.prices.source,
-            "kill": {"engaged": self.kill.engaged()},
+            "kill": self._kill_view(),
             "in_flight": [c.model_dump(mode="json") for c in self.calls.in_flight()],
             "vault": str(self.settings.vault_path),
             "web": "see trace" if replay else self.web.name,

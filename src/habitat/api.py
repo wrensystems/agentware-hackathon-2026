@@ -259,16 +259,27 @@ def create_api_routes(habitat: Habitat) -> list[Route]:
         items.sort(key=lambda m: m.created_at, reverse=True)
         return _json([m.model_dump(mode="json") for m in items[: min(int(q.get("limit") or 100), 500)]])
 
+    def _present_approval(a: dict[str, Any]) -> dict[str, Any]:
+        from habitat.approvals import describe
+        try:
+            s = h.sessions.get(a["session_id"]) if a.get("session_id") else None
+        except Exception:
+            s = None
+        return {**a, "summary": describe(a, getattr(h, "organs", {}) or {}),
+                "why_refused": a["reason"],
+                "requested_by": {"session": a.get("session_id"), "runtime": getattr(s, "runtime", None)}}
+
     async def approvals(request: Request) -> JSONResponse:
         state = request.query_params.get("state")
-        return _json(h.approvals.list(state=state or None))
+        return _json([_present_approval(a) for a in h.approvals.list(state=state or None)])
 
     async def approval_decide(request: Request) -> JSONResponse:
         action = request.path_params["action"]
         if action not in ("approve", "deny"):
             return _err("unknown action", 404)
         try:
-            return _json(await h.decide_approval(request.path_params["approval_id"], granted=action == "approve"))
+            return _json(_present_approval(
+                await h.decide_approval(request.path_params["approval_id"], granted=action == "approve")))
         except NotFound:
             return _err("no such approval", 404)
 
