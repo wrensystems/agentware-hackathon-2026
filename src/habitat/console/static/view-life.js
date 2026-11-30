@@ -84,7 +84,7 @@ function parse(records) {
 
 function fmtOf(m) {
   if (m.meta.clock) return v => clock(v);
-  const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: m.meta.digits ?? 1 });
+  const nf = new Intl.NumberFormat(undefined, { maximumFractionDigits: m.meta.digits ?? 1, minimumFractionDigits: m.meta.digits ?? 0 });
   return v => nf.format(v) + (m.meta.unit ? ' ' + m.meta.unit : '');
 }
 function axisOf(m) {
