@@ -68,13 +68,14 @@ def test_detect_key_is_stable_all_day_and_changes_next_day():
 
 
 def test_detect_converts_aware_time_to_local():
-    now = datetime(2026, 11, 29, 12, 0, tzinfo=timezone(timedelta(hours=0)))
-    local = now.astimezone()
-    hits = detect(_dctx(now))
-    if local.time() >= datetime(2000, 1, 1, 6, 30).time():
-        assert hits[0].context["date"] == local.date().isoformat()
-    else:
-        assert hits == []
+    # The same instant, expressed in a zone far from this machine's: 08:00 here is the briefing window whatever the
+    # other zone's wall clock says, and 03:00 here is not. Independent of where the suite runs.
+    far = timezone(timedelta(hours=14))
+    morning = datetime(2026, 11, 29, 8, 0).astimezone()
+    hits = detect(_dctx(morning.astimezone(far)))
+    assert [h.context["date"] for h in hits] == ["2026-11-29"]
+    night = datetime(2026, 11, 29, 3, 0).astimezone()
+    assert detect(_dctx(night.astimezone(far))) == []
 
 
 def test_detect_never_raises():

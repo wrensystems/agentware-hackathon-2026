@@ -170,11 +170,18 @@ are served to later inhabitants as your context.
 
 Open **Charges** and press **Run now** on `wellbeing_checkin`. The habitat evaluates its detector against the
 seeded records; on the seeded data it finds signals (several short nights, lower heart-rate variability) and
-creates up to two check-in missions. A message then appears in the notices thread, citing the figures and asking
-how you feel. Nothing asked for it except the detector. The same signal does not fire twice on the same day, so
-pressing **Run now** again creates nothing new.
+creates one check-in mission covering them. **Run now** works with `HABITAT_PROACTIVE=0`: that setting only stops
+the habitat evaluating detectors on its own. A message then appears in the thread labelled **Said unprompted**,
+citing the figures and asking how you feel. In the committed live traces (07 and 08) a check-in took 34 to 41
+seconds from mission to message. Nothing asked for it except the detector. There is at most one check-in per local
+day, so pressing **Run now** again creates nothing new.
 
-<!-- VERIFY: run steps 1 to 9 end to end on a fresh home; confirm the Run now behaviour with HABITAT_PROACTIVE=0, how the notices thread is labelled in the interface, and how long a check-in takes to appear. -->
+Without `HABITAT_PROACTIVE=0` the habitat evaluates detectors itself about every 20 seconds, so the check-in
+arrives unasked within roughly a minute of starting, and a morning briefing is created if it is between 06:30 and
+11:30 local time.
+
+These steps were run against a live habitat while building it (traces 07 and 08 are those runs), but not as one
+uninterrupted pass on a fresh home in exactly this order.
 
 To finish, press **Stop everything** to see the kill switch on this habitat, then Ctrl+C. Delete `./try-home` to
 start again.

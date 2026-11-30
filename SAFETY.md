@@ -411,11 +411,12 @@ Added with the expansion:
 - **The owner's messages are trusted input.** What the owner types is not screened or quarantined; it is the one
   input that may ask for things. It still cannot widen a grant: requests beyond the grant are refused, and only an
   approval through the owner API allows one. Anyone who can post to the owner API is, to the habitat, the owner.
-- **The owner API is open to anything that can reach it, possibly including web pages.** There is no
-  authentication, and from reading the code the API parses a JSON body without checking `Content-Type` or
-  `Origin`, so a page open in the owner's browser might be able to send it a cross-site request (for example,
-  approve a pending request). This has not been tested. DNS rebinding against `127.0.0.1` is also not defended.
-  <!-- VERIFY: whether a cross-origin form POST with a text/plain JSON body is accepted by /api/approvals/{id}/approve. -->
+- **The owner API is open to any local process.** There is no authentication. The second security review found
+  that a page open in the owner's browser could send it a cross-site request (for example, approve a pending
+  request); that browser path is now refused, as described under "Local services are unauthenticated" above, and
+  `tests/security/test_expansion_review.py` covers a cross-site `Origin` and a rebinding-style `Host`. A request
+  with no `Origin` header is accepted, so a local program, or a browser extension that strips the header, is not
+  stopped.
 - **An inhabitant's reply is model output and can be wrong.** The conversation verifier checks that it answered in
   the right thread and leaked nothing withheld, not that the answer is true. The habitat records what it did, so
   claims about actions can be checked against the ledger; claims about the owner's records can be checked against
