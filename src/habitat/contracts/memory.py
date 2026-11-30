@@ -29,6 +29,11 @@ RecordStatus = Literal["active", "proposed", "superseded", "retracted"]
 class MemoryRecord(BaseModel):
     id: str
     kind: RecordKind
+    # Which territory of the owner's life this is about. Open vocabulary; the life organ seeds:
+    # "sleep", "activity", "nutrition", "physiology", "journal", "dream", "reflection", "relationship",
+    # "aspiration", "priority", "belief", "preference", "history", "work", "conversation", "general".
+    domain: str = "general"
+    occurred_at: datetime | None = None   # when the thing happened (a night's sleep, a journal entry's date)
     subject: str                      # short topic key, e.g. "belief:small-sample-results", "interest:retrieval"
     statement: str                    # the content, one or two sentences
     source: str                       # provenance: "owner", "inhabitant:<session>", "mission:<id>", a URL, a file name
@@ -56,8 +61,13 @@ class MemoryService(Protocol):
         text: str | None = None,
         status: Sequence[RecordStatus] = ("active",),
         limit: int = 50,
+        domains: Sequence[str] | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
     ) -> list[MemoryRecord]:
-        """Deterministic lookup. ``text`` is a keyword match over subject, statement and tags."""
+        """Deterministic lookup. ``text`` is a keyword match over subject, statement and tags. ``since`` /
+        ``until`` filter on ``occurred_at`` (falling back to ``valid_from``). Newest first when a time
+        filter or a domain filter is given, otherwise as before."""
         ...
 
     def orientation(

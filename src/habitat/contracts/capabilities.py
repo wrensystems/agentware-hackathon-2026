@@ -6,12 +6,18 @@ records a receipt and returns the result. Because the habitat executes, it can a
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Callable, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
 
-from .governance import Session
+from .governance import PolicyDecision, Session
 from .missions import Mission, Receipt
+
+# A capability's own policy rule: pure, model-free, no side effects. Return None to allow, or a denying
+# PolicyDecision (set ``needs_owner=True`` when the owner could approve this exact request).
+# It runs after the common checks (kill switch, session, lease, grant, protected content in every string
+# argument), so a rule only has to express what is specific to its capability.
+RuleFn = Callable[[Mission, dict[str, Any]], "PolicyDecision | None"]
 
 
 @dataclass(frozen=True)
@@ -35,7 +41,11 @@ class Capability(Protocol):
     name: str                         # [a-z_]+ ; this is the MCP tool name
     description: str                  # for the model: what it does, when to use it, what it will refuse
     input_schema: dict[str, Any]      # JSON Schema (object, additionalProperties false)
-    effectful: bool                   # True if it changes anything outside the habitat's own database
+    effectful: bool                   # True if it changes the owner's world (vault, calendar, home, ...)
+    # Optional attributes (read with getattr; older capabilities omit them):
+    #   domain: str      which organ it belongs to ("vault", "web", "calendar", "home", "life", ...). Default "core".
+    #   simulated: bool  True when it acts on a labelled simulation rather than a real system. Default False.
+    #   rule: RuleFn     the capability's own policy rule. Default: none beyond the common checks.
 
     async def execute(self, ctx: CapabilityContext, args: dict[str, Any]) -> CapabilityResult:
         """Perform the effect. Must be cancellation-safe: on ``asyncio.CancelledError`` clean up and re-raise.
@@ -59,8 +69,15 @@ REMEMBER = "remember"
 CHECKPOINT = "checkpoint"
 REPORT = "report"
 
-# Implemented by the surface against habitat services (state, memory, missions):
+SAY = "say"                           # speak to the owner (a conversation reply, or an unprompted notice)
+CONVERSATION_HISTORY = "conversation_history"
+
+# The original twelve. The tool surface is no longer fixed: organs register more capabilities at start-up,
+# and each inhabitant is shown exactly the tools its mission's grant names. These constants remain because
+# the kernel implements the service tools itself and the first responsibility (Vault Steward) is granted
+# exactly these.
 SERVICE_TOOLS = (ORIENT, SOURCE_READ, FLAG, REMEMBER, CHECKPOINT, REPORT)
-# Implemented as Capability objects (they touch the vault, the web, or the owner's task list):
 EFFECT_TOOLS = (VAULT_SEARCH, VAULT_READ, VAULT_WRITE_NOTE, WEB_SEARCH, WEB_FETCH, TASK_RAISE)
 ALL_TOOLS = SERVICE_TOOLS + EFFECT_TOOLS
+# Service tools every responsibility may be granted, including the conversational ones.
+KERNEL_TOOLS = SERVICE_TOOLS + (SAY, CONVERSATION_HISTORY)
