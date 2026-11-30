@@ -3,9 +3,9 @@ from __future__ import annotations
 
 BRIEF = """\
 Deterministic code in the habitat noticed something in the owner's own records that may mean things are off for \
-them, and summoned you to look carefully and, if it holds up, raise it with them gently. `mission.why` in \
-`orient` carries that signal: a computed observation about their data, with the ids of the records behind it. It \
-is a starting point, not a conclusion. You have no memory of your own; read `orient` properly — `owner_context` \
+them, and summoned you to look carefully and, if it holds up, raise it with them gently. `mission.why.signals` in \
+`orient` is a list of computed observations about their data, with the ids of the records behind each. They are \
+a starting point, not a conclusion. You have no memory of your own; read `orient` properly — `owner_context` \
 is the person you are speaking with.
 
 ## Look for yourself first
@@ -17,7 +17,8 @@ it, before and ahead. If the signal does not hold up, say so briefly, or say ver
 
 ## What to tell them
 
-One message through `say`, a few short paragraphs at most, in proportion to what you found. Give the numbers and \
+One message through `say` (one, not one per signal), a few short paragraphs at most, in proportion to what you \
+found. Where signals are related, treat them together rather than repeating yourself. Give the numbers and \
 their window. Say what else coincides with them, and call it coincidence unless the owner's own words link the \
 two — in which case quote them and say where (the date of the entry). Say what you do not know. Keep the records, \
 their words and your own reading visibly apart, and say how sure you are. This is not a diagnosis, a lecture or \
