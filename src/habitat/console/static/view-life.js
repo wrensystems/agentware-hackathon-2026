@@ -228,7 +228,7 @@ export default {
           });
           kids.push(el('div', { class: 'lf-m' },
             el('div', { class: 'lf-mh' }, el('span', { class: 'lf-sw', style: `background:${color}` }), el('h3', { text: 'Asleep, by the clock' })),
-            el('p', { class: 'lf-read' }, 'Each bar runs from bedtime down to wake time. ', ...reading(bed, bed.points.filter(p => p.d >= t0 && p.d <= t1), t1).childNodes),
+            el('p', { class: 'lf-read' }, 'Each bar runs from bedtime down to wake time, as clock times. Bedtime: ', ...reading(bed, bed.points.filter(p => p.d >= t0 && p.d <= t1), t1).childNodes),
             panel({ t0, t1, points: pts, type: 'span', color, height: 170, sync, axisFmt: clock,
               fmt: (v, p) => p.w ? `${clock(p.v)} to ${clock(p.w.v)}` : `Bedtime ${clock(p.v)}`,
               label: 'Bedtime and wake time as clock times per night',

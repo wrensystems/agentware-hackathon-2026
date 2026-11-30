@@ -57,6 +57,8 @@ section.v-memory{max-width:1120px;margin:0 auto;padding:var(--s6) var(--s5) var(
 .v-memory .mm-h{font:500 11px var(--font-text);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);margin:var(--s4) 0 var(--s1)}
 .v-memory .mm-ev{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:var(--s2) 0;font:13px/1.4 var(--font-text);color:var(--ink-2);cursor:pointer}
 .v-memory .mm-ev:hover{color:var(--ink)}
+.v-memory .mm-ev[aria-pressed="true"]{color:var(--ink)}
+.v-memory .mm-ev[aria-pressed="true"] b{color:var(--accent)}
 .v-memory .mm-ev b{display:block;font-weight:500;font-size:11px;color:var(--ink-3)}
 .v-memory .mm-hyp{font-size:12px;color:var(--ink-3);border-left:2px solid var(--k-hypothesis);padding-left:var(--s3);margin:var(--s3) 0}
 .v-memory.mm-insp{padding:0}
@@ -201,6 +203,42 @@ export default {
         el('label', { for: 'mm-f', text: 'Choose a file' }), f, res));
     }
 
+    function openConnect() {
+      const chosen = new Set();
+      const st = el('textarea', { id: 'mm-c-t', placeholder: 'How do you think these relate? It will be kept as your hypothesis.' });
+      const rl = el('input', { type: 'text', id: 'mm-c-r', placeholder: 'e.g. goes with, may follow, echoes' });
+      const sg = el('input', { type: 'text', id: 'mm-c-s', placeholder: 'Optional' });
+      const find = el('input', { type: 'text', id: 'mm-c-f', placeholder: 'Search records to cite' });
+      const hits = el('div'), picked = el('p', { class: 'mm-result', text: 'No records chosen yet.' });
+      const showHits = () => {
+        const n = find.value.trim().toLowerCase();
+        const list = n ? records.filter(r => r.kind !== 'interpretation' && (r.statement + ' ' + r.domain).toLowerCase().includes(n)).slice(0, 12) : [];
+        hits.replaceChildren(...list.map(r => el('button', { type: 'button', class: 'mm-ev', 'aria-pressed': String(chosen.has(r.id)), onclick: () => { chosen.has(r.id) ? chosen.delete(r.id) : chosen.add(r.id); picked.textContent = chosen.size ? `${chosen.size} ${chosen.size === 1 ? 'record' : 'records'} chosen as evidence.` : 'No records chosen yet.'; showHits(); } },
+          el('b', { text: `${chosen.has(r.id) ? '✓ chosen · ' : ''}${whenLabel(r)} · ${cap(r.domain)}` }), r.statement.slice(0, 140))));
+      };
+      find.addEventListener('input', showHits);
+      const go = el('button', { type: 'button', class: 'btn primary', text: 'Record this connection', onclick: async () => {
+        if (!st.value.trim() || !chosen.size) { ctx.toast('A connection needs a statement and at least one record as evidence.', 'info'); return; }
+        go.disabled = true;
+        try {
+          const body = { relation: rl.value.trim() || 'related', statement: st.value.trim(), evidence: [...chosen] };
+          if (sg.value.trim()) body.significance = sg.value.trim();
+          const out = await ctx.api('/api/relationships', { method: 'POST', body });
+          ctx.toast('Recorded as your hypothesis.', 'ok'); ctx.closeInspector(); tab = 'conn'; selected = (out && out.id) || null; load();
+        } catch (e) {
+          go.disabled = false;
+          ctx.toast(e.status === 404 ? 'Recording your own connections is not part of this build.' : 'Could not record that: ' + (e.message || 'error'), 'error');
+        }
+      } });
+      ctx.inspect('A connection of your own', el('div', { class: 'v-memory mm-insp' },
+        el('p', { class: 'muted', style: 'font-size:13px', text: 'Link records you think belong together. It is stored as a hypothesis with the records you cite, like any other.' }),
+        el('label', { for: 'mm-c-t', text: 'What you think connects them' }), st,
+        el('label', { for: 'mm-c-r', text: 'Kind of relation' }), rl,
+        el('label', { for: 'mm-c-s', text: 'Why it may matter' }), sg,
+        el('label', { for: 'mm-c-f', text: 'Evidence' }), find, picked, hits,
+        el('div', { class: 'mm-btns', style: 'margin-top:var(--s4)' }, go)));
+    }
+
     // ---- waiting for the owner --------------------------------------------------------------------------
     function renderWait() {
       const ps = proposed();
@@ -342,7 +380,8 @@ export default {
       tabs.replaceChildren(el('div', { class: 'seg', role: 'group', 'aria-label': 'Way of looking' },
         el('button', { type: 'button', 'aria-pressed': String(tab === 'read'), text: 'Reading', onclick: () => { tab = 'read'; render(); } }),
         el('button', { type: 'button', 'aria-pressed': String(tab === 'conn'), text: n ? `Connections (${n})` : 'Connections', onclick: () => { tab = 'conn'; render(); } })),
-        tab === 'conn' ? el('span', { class: 'muted', style: 'font-size:13px', text: 'Hypotheses about how records relate, drawn with the evidence each one cites.' }) : '');
+        tab === 'conn' ? el('span', { class: 'muted', style: 'font-size:13px', text: 'Hypotheses about how records relate, drawn with the evidence each one cites.' }) : '',
+        tab === 'conn' ? el('button', { type: 'button', class: 'btn quiet', style: 'margin-left:auto', text: 'Record a connection of your own', onclick: openConnect }) : '');
       tab === 'conn' ? renderConn() : renderRead();
     }
 
