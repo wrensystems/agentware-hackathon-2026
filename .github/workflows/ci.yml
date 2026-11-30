@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Only the newest commit on a branch is worth testing: a newer push cancels the run before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: fresh clone → install → test (${{ matrix.os }})
