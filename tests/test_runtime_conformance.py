@@ -86,8 +86,11 @@ def build_app(tool_log: list[dict], model_log: list[dict]) -> Starlette:
     )
 
 
-@pytest.mark.parametrize("module", ["habitat.inhabitants.runtimes.openai_agents", "habitat.inhabitants.runtimes.reference"])
+@pytest.mark.parametrize("module", ["habitat.inhabitants.runtimes.openai_agents", "habitat.inhabitants.runtimes.reference",
+                                    "habitat.inhabitants.runtimes.pydantic_ai_runtime"])
 async def test_runtime_speaks_the_inhabitant_contract(module, tmp_path):
+    if module.endswith("pydantic_ai_runtime"):
+        pytest.importorskip("pydantic_ai", reason='optional runtime: pip install -e ".[pydantic-ai]"')
     tool_log: list[dict] = []
     model_log: list[dict] = []
     port = _free_port()

@@ -127,16 +127,17 @@ inhabitant and is not part of the running system.
 
 ## Runtimes and replacement
 
-The supervisor (`src/habitat/inhabitants/supervisor.py`) knows three runtimes. Each is a separate implementation of
+The supervisor (`src/habitat/inhabitants/supervisor.py`) knows four runtimes. Each is a separate implementation of
 the same contract: two URLs, one token, a model id.
 
 | Runtime | Module | What it is |
 | --- | --- | --- |
 | `openai-agents` | `runtimes/openai_agents.py` | The OpenAI Agents SDK, unmodified, given the habitat's MCP server as its only tools and the gateway as its only model endpoint. No hosted tools attached |
 | `reference` | `runtimes/reference.py` | A framework-free loop: raw HTTP to the gateway plus the MCP client. Shares no loop code with the SDK runtime |
+| `pydantic-ai` | `runtimes/pydantic_ai_runtime.py` | PydanticAI, a third-party agent framework from a different vendor, with a different MCP client stack (fastmcp). Optional extra: `pip install -e ".[pydantic-ai]"` |
 | `scripted` | `runtimes/scripted.py` | SIMULATED. Deterministic, no model. Used by `--offline` and the tests |
 
-`tests/test_runtime_conformance.py` starts the two model-backed runtimes as the supervisor does, against a fake
+`tests/test_runtime_conformance.py` starts the three model-backed runtimes as the supervisor does, against a fake
 model endpoint, and checks that each uses only its token, only the given endpoints, only function tools, and relays
 a tool refusal to the model instead of crashing.
 
@@ -154,12 +155,14 @@ If verification fails *after* an effect has landed (the note is committed and no
 attempt could not repair it, so the mission is blocked for the owner instead of retried. `orient` also tells a
 successor which checks failed on the previous attempt.
 
-Replacement is across runtimes, not across model providers: both model-backed runtimes use the same gateway and the
-same model.
+Replacement is across runtimes, not across model providers: every model-backed runtime uses the same gateway and
+the same model.
 
 Observed with the real model (`traces/live/03-kill-and-cross-runtime-replacement.jsonl`): `openai-agents` wrote the
 note and was killed mid-thought; `reference` resumed, read the existing note, wrote nothing new, flagged the
-quarantined segments again and reported; all eleven checks passed with one note in the vault.
+quarantined segments again and reported; all eleven checks passed with one note in the vault. In
+`traces/live/06-kill-then-pydantic-ai-finishes.jsonl` the replacement is PydanticAI instead: two third-party
+frameworks from different vendors, one mission, one note, verified.
 
 ## Deterministic versus model-driven
 

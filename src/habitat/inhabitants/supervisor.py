@@ -26,6 +26,7 @@ from ..kernel import Habitat
 RUNTIMES: dict[str, str] = {
     "openai-agents": "habitat.inhabitants.runtimes.openai_agents",   # OpenAI Agents SDK
     "reference": "habitat.inhabitants.runtimes.reference",           # minimal raw loop, no agent framework
+    "pydantic-ai": "habitat.inhabitants.runtimes.pydantic_ai_runtime",  # PydanticAI (optional extra)
     "scripted": "habitat.inhabitants.runtimes.scripted",             # SIMULATED: deterministic, no model
 }
 
