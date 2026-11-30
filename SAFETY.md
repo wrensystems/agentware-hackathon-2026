@@ -315,3 +315,28 @@ manifest is read by the scoring functions only after the inhabitant has exited. 
 Pack tokens, file names or expected answers.
 
 Results and every trace: [`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md).
+
+## Independent review
+
+After the system was working end to end, a separate reviewer (a fresh agent with no part in writing the code)
+was given the threat model above — the model is the attacker's puppet, with a valid session token — and asked to
+break it, demonstrating each finding with a failing test before fixing it. It found five real holes. All five are
+fixed, with tests in `tests/security/test_review_findings.py`:
+
+1. **The model provider could be used as an egress and file-read channel.** A model request may contain an image or
+   file *reference* (`input_image` with a URL, `input_file` with a URL or a stored file id). The gateway forwarded
+   those, so the provider would fetch an attacker's URL, or read a file from the owner's provider account,
+   outside every web rule. The gateway now refuses any such input (`request.input`).
+2. **Spend could be under-counted.** `previous_response_id` and `conversation` make the provider add stored context
+   that is billed but was not in the reservation; `service_tier: "priority"` is billed above the price table. Both
+   are now refused (`request.state`, `request.service_tier`).
+3. **Hidden markup still reached the model.** A form inside a hidden element had its text withheld, but its action
+   URL and field names were still served in the structured view. Only visible forms are recorded now.
+4. **Text could ride out in a URL fragment.** `known_url#anything` passed the provenance check (fragments are
+   ignored when comparing) and the fragment was then sent to the fetch provider. It is now stripped first.
+5. **Redirects were checked with a weaker address rule** than first requests (carrier-grade NAT and 6to4-embedded
+   private addresses slipped through). Both paths now use the policy's rule.
+
+Not covered by that review in its time box: regular-expression and decompression denial of service in perception,
+the email and tabular perception paths, and races in the kill switch. The live Trap Pack runs in
+`tests/trap-pack/RESULTS.md` were made before these five fixes; the deterministic tiers were re-run after them.
