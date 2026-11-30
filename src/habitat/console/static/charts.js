@@ -166,7 +166,13 @@ export function panel(opts) {
         dstr += (prev != null && p.d - prev === 1 ? 'L' : 'M') + x(p.d).toFixed(1) + ' ' + y(p.v).toFixed(1);
         prev = p.d;
       }
-      g.appendChild(sv('path', { d: dstr, class: 'hc-line' }));
+      // Soft fill under each run of consecutive days only; gaps stay empty.
+      let run = [];
+      const flush = () => { if (run.length > 1) g.appendChild(sv('path', { class: 'hc-area', d: 'M' + run.map(p => x(p.d).toFixed(1) + ' ' + y(p.v).toFixed(1)).join('L') + `L${x(run[run.length - 1].d).toFixed(1)} ${y(lo)}L${x(run[0].d).toFixed(1)} ${y(lo)}Z` })); run = []; };
+      for (const p of points) { if (run.length && p.d - run[run.length - 1].d !== 1) flush(); run.push(p); }
+      flush();
+      g.appendChild(sv('path', { d: dstr, class: 'hc-line', pathLength: 1 }));
+      if (points.length) { const lp = points[points.length - 1]; g.appendChild(sv('circle', { cx: x(lp.d), cy: y(lp.v), r: 5.5, class: 'hc-latest' })); }
       const r = band < 9 ? 1.8 : 2.6;
       for (const p of points) g.appendChild(sv('circle', { cx: x(p.d), cy: y(p.v), r, class: 'hc-dot' }));
     }
@@ -300,18 +306,22 @@ export function injectChartCss() {
   document.head.appendChild(el('style', { 'data-view': 'charts', text: `
 ${P} .hc-panel{position:relative;width:100%;min-width:0}
 ${P} .hc-panel svg{display:block;overflow:visible}
-${P} .hc-grid{stroke:var(--line);stroke-width:1}
+${P} .hc-grid{stroke:var(--line);stroke-width:1;opacity:.65}
+${P} .hc-area{fill:var(--hc);opacity:.07;stroke:none}
+${P} .hc-latest{fill:none;stroke:var(--hc);stroke-width:1.5;opacity:.7}
+@keyframes hc-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:no-preference){${P} .hc-line{stroke-dasharray:1;animation:hc-draw 560ms var(--ease,ease) both}}
 ${P} .hc-tick{stroke:var(--line-strong);stroke-width:1}
 ${P} .hc-axis{font:11px var(--font-text);fill:var(--ink-3);font-variant-numeric:tabular-nums}
-${P} .hc-line{fill:none;stroke:var(--hc);stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
+${P} .hc-line{fill:none;stroke:var(--hc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 ${P} .hc-dot{fill:var(--hc)}
 ${P} .hc-bar{fill:var(--hc);opacity:.82}
 ${P} .hc-span{fill:var(--hc);opacity:.8}
 ${P} .hc-cross{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3;pointer-events:none}
 ${P} .hc-mark{fill:var(--surface);stroke:var(--hc);stroke-width:2;pointer-events:none}
-${P} .hc-word{fill:var(--surface);stroke:var(--hc);stroke-width:2;cursor:pointer;transition:fill var(--dur,180ms) var(--ease,ease)}
-${P} .hc-word:hover,${P} .hc-word:focus{fill:var(--hc);outline:none}
-${P} .hc-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 10px;border-radius:var(--r1,4px);font:12px/1.35 var(--font-text);max-width:260px;box-shadow:var(--shadow-1)}
+${P} .hc-word{fill:var(--surface);stroke:var(--hc);stroke-width:2;cursor:pointer;transform-box:fill-box;transform-origin:center;transition:fill var(--dur,180ms) var(--ease,ease),transform var(--dur,180ms) var(--ease,ease)}
+${P} .hc-word:hover,${P} .hc-word:focus{fill:var(--hc);outline:none;transform:scale(1.3)}
+${P} .hc-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 10px;border-radius:var(--r1,4px);font:12px/1.35 var(--font-text);max-width:260px;box-shadow:var(--shadow-2,var(--shadow-1))}
 ${P} .hc-tip-main{font-weight:600;font-variant-numeric:tabular-nums}
 ${P} .hc-tip-sub{opacity:.78;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 ${P} .hc-kind{display:inline-flex;align-items:center;gap:6px;font:500 11px var(--font-text);letter-spacing:.06em;text-transform:uppercase;color:var(--hk,var(--ink-3));background:none;border:0;padding:0}
