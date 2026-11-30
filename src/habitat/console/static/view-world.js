@@ -45,6 +45,7 @@ const nice = (s) => String(s ?? '').replace(/_/g, ' ');
 const pad = (n) => String(n).padStart(2, '0');
 const localInput = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fmtv = (v) => v === true ? 'yes' : v === false ? 'no' : v == null ? 'nothing' : String(v);
 const by = (a) => a === 'owner' ? 'you' : a === 'habitat' ? 'the habitat' : a === 'seed' || a === 'habitat:seed' ? 'the sample data' : String(a || '').startsWith('inhabitant') ? 'an inhabitant' : (a || 'not recorded');
 
 export default {
@@ -130,7 +131,9 @@ export default {
       const box = h('div', { class: 'w-changes' });
       for (const e of list) {
         const d = e.data || {}; const det = d.detail || {};
-        const bits = [det.title, det.device, det.setting != null ? `${nice(det.setting)} → ${det.value}` : null, det.name, det.filename, det.path].filter((x) => x != null && x !== '');
+        const bits = [det.title, det.device, det.setting != null ? `${nice(det.setting)} ${'from' in det ? fmtv(det.from) + ' → ' : '→ '}${fmtv('to' in det ? det.to : det.value)}` : null, det.name, det.filename, det.path,
+          ...Object.entries(det.changes || {}).map(([k, v]) => Array.isArray(v) && v.length === 2 ? `${nice(k)} ${fmtv(v[0])} → ${fmtv(v[1])}` : nice(k)),
+          ...['events', 'tasks', 'added'].filter((k) => typeof det[k] === 'number').map((k) => `${det[k]} ${k === 'added' ? 'records' : k}`)].filter((x) => x != null && x !== '');
         box.append(h('div', { class: 'w-chg' }, h('span', {}, fmt.dayTime(e.ts)), h('span', {}, 'by ' + by(e.actor)), h('span', {}, `${cap1(nice(d.change))}${bits.length ? ': ' + bits.join(', ') : ''}`)));
       }
       return h('div', { class: 'stack' }, h('h3', { class: 'section' }, 'Recent changes and who made them'),
@@ -206,7 +209,7 @@ export default {
           const set = h('div', { class: 'w-set' });
           const readOnly = d.kind === 'sensor' || !canSet;
           for (const [k, v] of Object.entries(d.state || {})) {
-            if (readOnly) { set.append(h('span', {}, `${nice(k)}: ${typeof v === 'boolean' ? (v ? 'yes' : 'no') : v}`)); continue; }
+            if (readOnly || /^current/.test(k)) { set.append(h('span', {}, `${nice(k)}: ${typeof v === 'boolean' ? (v ? 'yes' : 'no') : v}`)); continue; }
             if (typeof v === 'boolean') set.append(h('button', { class: 'btn', 'aria-pressed': String(v), onclick: () => act(o.name, 'set', { device: d.id, setting: k, value: !v }) }, `${cap1(nice(k))}: ${v ? 'yes' : 'no'}`));
             else {
               const inp = h('input', { type: typeof v === 'number' ? 'number' : 'text', value: v, step: 'any', 'aria-label': `${d.name} ${nice(k)}` });
