@@ -100,7 +100,7 @@ def _organs(db: Database, ledger: Any, memory: Any) -> list[Any]:
     try:
         from .life import create_life
 
-        organs.append(create_life(db, ledger, memory))
+        organs.append(create_life(db, ledger, memory, now=lambda: datetime.now().astimezone()))
     except ImportError:                                           # the life organ is optional
         pass
     local_now = lambda: datetime.now().astimezone()              # noqa: E731 - the owner's local clock

@@ -6,6 +6,7 @@ from datetime import datetime, time
 from habitat.contracts import DetectContext, TriggerHit
 
 BRIEFING_AFTER = time(6, 30)
+BRIEFING_BEFORE = time(11, 30)
 OBJECTIVE = "Give the owner this morning's briefing."
 QUERY_TEXT = "today calendar tasks sleep priorities"
 
@@ -20,7 +21,7 @@ def detect(ctx: DetectContext) -> list[TriggerHit]:
     correct and creates one mission."""
     try:
         now = local_now(ctx.now)
-        if now.time() < BRIEFING_AFTER:
+        if now.time() < BRIEFING_AFTER or now.time() >= BRIEFING_BEFORE:   # a morning briefing belongs to the morning
             return []
         day = now.date().isoformat()
         return [TriggerHit(
