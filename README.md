@@ -54,7 +54,7 @@ transcript, an email, a data file) lands in the inbox, the habitat turns it into
 the owner's Markdown vault (a git repository) and checks the result itself, with no model involved. That milestone
 is preserved at the git tag `agentware-milestone-1`. Since then the same core has been extended with conversation,
 organs, approvals and proactive check-ins; [`docs/VISION-GAP.md`](docs/VISION-GAP.md) says why and what is still
-missing. Vault Steward still runs unchanged as one of four registered responsibilities.
+missing. Vault Steward still runs unchanged as one of five registered responsibilities.
 
 ```mermaid
 flowchart LR
@@ -121,8 +121,9 @@ pip install -e ".[dev]"
 habitat demo --offline
 ```
 
-Then open <http://127.0.0.1:8642/> for the habitat interface (conversation, understanding, world, charges,
-authority). The activity monitor (every ledger event, mission timelines, the KILL button) is at
+Then open <http://127.0.0.1:8642/> for the habitat interface (Today, Conversation, Life, Memory, World,
+Connections, Automations, Activity, Settings). The earlier interface is kept at <http://127.0.0.1:8642/classic>. The
+activity monitor (every ledger event, mission timelines, the KILL button) is at
 <http://127.0.0.1:8642/activity>. `habitat demo` seeds a fictional researcher, Odile Pemberthy: her vault, about
 500 synthetic personal records, a calendar, a task list and a simulated flat, all under `./.habitat/`; it copies
 the bundled demo sources into the inbox and starts the habitat. Stop it with Ctrl+C. To start again from a clean
@@ -200,41 +201,52 @@ development runs so far is about US$2.7.
 
 In the interface at `/`:
 
-- **Talk to it** (Conversation). Each message you send becomes a mission; an inhabitant is summoned, reads the
-  recent conversation from the habitat, acts through its granted tools, replies with the `say` tool and leaves.
-  You can choose which runtime answers next, or let it rotate.
-- **See what it holds about you and where each record came from** (Understanding). Records are grouped by domain
-  and typed as observation, self-report, source, interpretation or outcome, each with its source.
-- **Accept or reject what it proposes** (Understanding). When an inhabitant uses `remember`, the result is a
-  *proposed* interpretation. It is not given to later inhabitants as your context until you accept it.
-- **Tell it things, or bring in a file** (Understanding). You can state something directly, or ingest a CSV,
-  Markdown or JSON personal record file; ingestion is deterministic and model-free.
+- **Talk to it** (Conversation). Each message becomes a mission; an inhabitant is summoned, reads the recent
+  conversation from the habitat, acts through its granted tools, replies with the `say` tool and leaves. You can
+  choose which runtime answers next, or let it rotate.
+- **See what it holds about you and where each record came from** (Life, Memory). Records are typed and carry
+  their source. A proposal from an inhabitant (`remember`, `relate`) is not given to later inhabitants as your
+  context until you accept it. Memory -> Connections shows relationships with the records they cite as evidence.
+- **Tell it things, or bring in a file** (Life). Ingestion is deterministic and model-free.
 - **Watch it act on the calendar, tasks and the simulated home** (World). Every change says who made it.
-- **Approve or refuse a request** (Authority). Some requests are refused with "needs the owner", for example
-  moving an event you created that is not marked flexible. The habitat records the exact request; if you approve
-  it, the habitat carries out that request itself, once.
-- **See it speak first** (Conversation, notices). A morning briefing once a day, and wellbeing check-ins when
-  deterministic signals in your records cross a threshold.
-- **Turn a responsibility off, or ask it to check its triggers now** (Charges), and **stop everything** (the
-  "Stop everything" button in the header, or KILL in `/activity`).
+- **Approve or refuse a request** (an approval card in Conversation; also in Activity). A request refused with
+  "needs the owner" is shown in plain language with the reason, and the exact request on demand. On approval the
+  habitat re-checks policy against current state and, if it still holds, carries out that exact request, once.
+- **See it speak first** (Today, Conversation notices): a morning briefing, wellbeing check-ins and reflections,
+  within the quiet hours and daily cap set in Settings.
+- **See the connectors** (Connections), **turn an automation off or run it now** (Automations; "Automations" is the
+  interface's name for responsibilities), **read the ledger** (Activity), and **stop everything** (the control in
+  the header, KILL in `/activity`, or `habitat kill`).
 
 ## Runtime independence and provider independence are different things
 
 Three execution runtimes are qualified live: the OpenAI Agents SDK, a framework-free reference loop and PydanticAI.
 Any of them can take over a mission from another, which is runtime independence. Inference is a separate matter:
-every runtime thinks through the habitat's gateway, and the gateway currently forwards to one provider, OpenAI
-(`src/habitat/gateway/`; see also "Replacement is across runtimes, not providers" under limitations).
+every runtime thinks through the habitat's gateway, and only one provider, OpenAI, has been qualified live through
+it (`src/habitat/gateway/`; see also "Replacement is across runtimes, not providers" under limitations).
 
-<!-- FINAL: provider abstraction status -->
+The gateway now selects its upstream through an explicit setting, `HABITAT_PROVIDER`
+(`src/habitat/gateway/providers.py`, [ADR 0013](docs/adr/0013-inference-providers.md)):
+
+| `HABITAT_PROVIDER` | Status |
+| --- | --- |
+| `openai` | Implemented and qualified live. The default when `OPENAI_API_KEY` is set. |
+| `openai-compatible` | Implemented: any endpoint speaking the OpenAI Responses dialect at `HABITAT_PROVIDER_BASE_URL`, including a local one. It needs a declared model list and either declared prices or `HABITAT_PROVIDER_UNMETERED=1`. **Tested only against a fake upstream**; never run against a real alternative provider. |
+| `anthropic` | Declared, not implemented. Selecting it fails closed with a message saying so. |
+| `none` | The default without a key; the gateway refuses every request. |
+
+There is no fallback between providers. A misconfigured provider stops the habitat at start in live mode. Runtime
+independence is qualified across three runtimes; provider independence is qualified for one provider.
 
 ## Genuine, simulated, unavailable
 
 | Status | What |
 | --- | --- |
-| **Genuine** (real code paths, persistent state) | The conversation store; memory with provenance and an owner-side accept/reject/retract lifecycle; the calendar and task stores (habitat-native SQLite tables, not connected to any external service); vault notes as git commits; web search and fetch; governance (grants, policy rules, per-mission limits); approvals; the kill switch; three model-backed runtimes |
+| **Genuine** (real code paths, persistent state) | The conversation store; memory with provenance and an owner-side accept/reject/retract lifecycle; the calendar and task stores (habitat-native SQLite tables, not connected to any external service); vault notes as git commits; web search and fetch; governance (grants, policy rules, per-mission limits); approvals with re-check, expiry and single use; proposed relationships between records; proactivity preferences; the kill switch; three model-backed runtimes; the `local-folder`, `health-import` and `open-meteo` connectors |
 | **Simulated** (labelled as such) | The home (a stateful simulation of a flat: lamps, blinds, speaker, thermostat, front-door lock, sensors; no devices); the scripted inhabitant used by `--offline` and the tests; the fixture web provider in offline mode; the scripted stand-in model provider used in tests |
 | **Synthetic** | The owner, Odile Pemberthy, and all personal data: about 500 records across 14 domains, generated deterministically and ingested through the ordinary ingestion path; her vault, calendar and tasks |
-| **Unavailable** | Voice; real calendar, home or wearable integrations; control of a computer; messaging to anyone but the owner; a persistent named identity for the inhabitant; long-running inhabitants; providers other than OpenAI |
+| **Implemented, not verified live** | The Google Calendar and Google Tasks connector (read-only; tested only against fake transports; its mirror is not served to inhabitants); the `openai-compatible` provider (tested only against a fake upstream) |
+| **Unavailable** | Voice; real home or wearable integrations (Home Assistant, ActivityWatch and external MCP servers are planned, not built; `health-import` is a file format, not an integration); writing to any external calendar or task list; control of a computer; messaging to anyone but the owner; a persistent named identity for the inhabitant; long-running inhabitants; the `anthropic` provider (declared, fails closed) |
 
 ## Connecting to the world
 
@@ -242,10 +254,23 @@ What exists today: a habitat-native calendar and task list (SQLite tables inside
 any external service); the sandbox vault, a git repository the habitat writes to create-only; web retrieval through
 Keenable's keyless or keyed endpoints, with a fallback chain (Keenable first, then Wikipedia and arXiv for search,
 site-specific providers and a direct fetcher for pages; `src/habitat/web/chain.py`); file ingestion for personal
-records (CSV, Markdown or JSON, deterministic and model-free); and a simulated home. Nothing connects to a real
-calendar, wearable, home or account.
+records (CSV, Markdown or JSON, deterministic and model-free); and a simulated home. No inhabitant reads or
+changes a real calendar, wearable, home or account.
 
-<!-- FINAL: connectors -->
+Since the final campaign the habitat also has *connectors* (`src/habitat/connectors/`,
+[`docs/CONNECTORS.md`](docs/CONNECTORS.md)), shown in the Connections workspace and at `GET /api/connections`. An
+organ is a territory inhabitants act on through governed tools; a connector is how the habitat reaches an external
+source for a territory. Connectors give inhabitants no new tools, and the folders or locations they may reach come
+only from the operator's environment at start, never from an API argument.
+
+| Connector | Territory | Status today | What it needs |
+| --- | --- | --- | --- |
+| `keenable` | web | connected (the existing web chain; shown as simulated when the fixture provider is in use) | nothing (a key is optional) |
+| `local-folder` | knowledge, journals, dreams | available; connected once configured. Read-only. Verified during integration against a synthetic notes folder: 2 files ingested, a re-sync added nothing | `HABITAT_KNOWLEDGE_DIRS` |
+| `health-import` | life | available. An import format (wide CSV, journal Markdown, JSON, and a long `date,metric,value,unit` CSV), **not** an integration with Apple Health, Health Connect, Garmin, WHOOP or MyFitnessPal | a file the owner exports |
+| `open-meteo` | environment | experimental until a forecast is fetched. Run once against the live keyless service during integration on 30 Nov 2026; it returned a 7-day forecast | `HABITAT_WEATHER_LATLON` |
+| `google-calendar`, `google-tasks` | calendar, tasks | experimental, read-only. **Never run against a live Google account**; tested only against fake transports. What it reads goes to a mirror the owner can see; the mirror is not served to inhabitants | a Google Cloud OAuth client (Desktop app) and consent started from a terminal ([`docs/GOOGLE.md`](docs/GOOGLE.md)) |
+| `home-assistant`, `activitywatch`, `external-mcp` | home, digital activity, capabilities | planned, not built | not applicable |
 
 Observed in trace 07 (`gpt-6.2-sol` through the gateway):
 
@@ -309,7 +334,30 @@ the other 18 live results are from the milestone build.
 
 ## Latest changes
 
-<!-- FINAL: what the final campaign added -->
+The final campaign (30 Nov 2026), after the tag `agentware-expanded-1`:
+
+- **A new owner interface at `/`** with nine workspaces (Today, Conversation, Life, Memory, World, Connections,
+  Automations, Activity, Settings) and a persistent "Stop everything" control that shows running, stopping, stopped
+  and resumed. No build step. The earlier interface is at `/classic`, the raw ledger monitor at `/activity`.
+- **Cognitive relationships** (`src/habitat/insight/`): an inhabitant capability, `relate`, stores a *proposed*,
+  attributed relationship between 2 to 8 records (a relation from a fixed vocabulary, a statement, why it may
+  matter, confidence capped at 0.9) with its evidence. The owner accepts, rejects or retracts it; Memory ->
+  Connections shows it linked to that evidence. A relationship is a hypothesis; nothing infers causation.
+- **A fifth responsibility, `reflection`**, stronger briefs for `companion`, `wellbeing_checkin` and
+  `morning_briefing`, and `relate` in the companion and check-in grants.
+- **Connectors**, including a read-only, unverified Google Calendar and Tasks connector (see "Connecting to the
+  world").
+- **An inference provider setting** with no fallback (see above).
+- **An approval lifecycle**: on approval the habitat re-evaluates policy against current state; requests expire
+  after 24 hours, are bound to an exact argument digest, can be used once even under concurrency, and are
+  deduplicated per mission and thread. New states `expired` and `not_exercised`. Changing a task the owner created
+  now needs the owner.
+- **Proactivity preferences** (Settings): on/off, quiet hours (default 22:00 to 07:00 local), a daily cap on
+  unprompted missions (default 3) and snooze, enforced in `Habitat.detect` rather than in briefs. Inbox files and
+  conversation are never suppressed; "Run now" by the owner bypasses quiet hours.
+- **Kill switch state in `/api/state`**: running, stopping or stopped, since when, why, and the last report's counts.
+
+Earlier states are tagged `agentware-milestone-1` (the qualified Agentware milestone) and `agentware-expanded-1`.
 
 ## Roadmap (intentions, not features)
 
@@ -331,7 +379,8 @@ None of the following exists in the repository today. It is direction, not a com
 | --- | --- |
 | `src/habitat/` | The habitat (packages below) |
 | `tests/` | Deterministic, offline test suites; `tests/trap-pack/official/` holds the official Trap Pack zip |
-| `docs/adr/` | Architecture decision records (0001 to 0012) |
+| `docs/adr/` | Architecture decision records (0001 to 0013) |
+| `docs/CONNECTORS.md`, `docs/GOOGLE.md` | Connectors; the Google connector and how to provision it |
 | `docs/API.md` | The owner API the interface uses |
 | `docs/agents/` | Instructions for the coding agents that built this repository |
 | `scripts/` | `secret_guard.py`, the credential scanner used by the pre-commit hook; `trap_pack.py`, the Trap Pack runner; `kill_and_replace.py` |
@@ -345,10 +394,10 @@ None of the following exists in the repository today. It is direction, not a com
 | `habitat.app` | Composition root: builds one habitat, attaches the organs, registers the responsibilities, builds one ASGI app |
 | `habitat.cli` | The `habitat` command |
 | `habitat.api` | The owner API (`/api/threads`, `/api/memory`, `/api/world`, `/api/approvals`, ...) |
-| `habitat.approvals` | The approval store: pending, granted, denied, used |
+| `habitat.approvals` | The approval store and lifecycle: pending, granted, denied, used, expired, not exercised |
 | `habitat.conversation` | Threads and messages, including the standing notices thread |
 | `habitat.surface` | The MCP server: lists each session exactly the tools its grant names; no decisions of its own |
-| `habitat.gateway` | Inference gateway, spend ledger, price table |
+| `habitat.gateway` | Inference gateway, provider selection, spend ledger, price table |
 | `habitat.governance` | Sessions, mission facts, policy (with `register` for organ rules), call registry, kill switch |
 | `habitat.capabilities` | Vault search/read/write, task raising, web search/fetch |
 | `habitat.life` | Organ: the owner's personal records, ingestion, `memory_search`, `memory_get`, `life_timeline`, deterministic signals, the synthetic life seed |
@@ -360,10 +409,14 @@ None of the following exists in the repository today. It is direction, not a com
 | `habitat.memory` | Typed owner-context records with domain and time, and orientation |
 | `habitat.perception` | Inbox watcher and normaliser: source file to observation |
 | `habitat.inhabitants` | The supervisor and the four runtimes (three model-backed, one scripted) |
-| `habitat.responsibilities.*` | `vault_steward`, `companion`, `morning_briefing`, `wellbeing_checkin`: brief, grant, triggers, verifier |
+| `habitat.responsibilities.*` | `vault_steward`, `companion`, `morning_briefing`, `wellbeing_checkin`, `reflection`: brief, grant, triggers, verifier |
+| `habitat.insight` | Extension: proposed relationships between records (`relate`) and the graph (`/api/graph`) |
+| `habitat.connectors` | Extension: the connections registry and the built connectors (`/api/connections`) |
+| `habitat.preferences` | Extension: proactivity preferences, enforced in `Habitat.detect` (`/api/settings`) |
+| `habitat.google_connect` | Optional, experimental read-only Google Calendar and Tasks connector; never run live |
 | `habitat.web` | Web provider chain and the offline fixture provider |
 | `habitat.world` | The synthetic sandbox vault, owner context and demo sources |
-| `habitat.console` | The habitat interface (`/`), the activity monitor (`/activity`) and the SSE event stream |
+| `habitat.console` | The habitat interface (`/`, static files with no build step), the earlier interface (`/classic`), the activity monitor (`/activity`) and the SSE event stream |
 | `habitat.store`, `habitat.config` | SQLite wrapper; settings |
 
 ## Limitations and what is simulated
@@ -385,8 +438,18 @@ None of the following exists in the repository today. It is direction, not a com
   and says so in what it writes. Its output is never presented as model-backed work.
 - **The offline web is fixtures.** `--offline` uses a small, labelled local corpus (`src/habitat/web/fixtures/`),
   not the internet.
-- **Replacement is across runtimes, not providers.** All model-backed runtimes think through the same gateway and
-  the same OpenAI model.
+- **Replacement is across runtimes, not providers.** All model-backed runtimes think through the same gateway;
+  only OpenAI has been qualified live. `openai-compatible` is tested only against a fake upstream; `anthropic` is
+  not implemented. There is no fallback between providers.
+- **The Google connector has never run against a live Google account.** It is read-only, needs a Google Cloud
+  OAuth client (Desktop app), and what it reads is not served to inhabitants.
+- **Folder notes reach inhabitants as data, unscreened.** Files synced by `local-folder` become owner records, and
+  their text can reach an inhabitant through the memory tools. They are not screened for hidden instructions the
+  way inbox sources are. See [SAFETY.md](SAFETY.md).
+- **Relationships are hypotheses.** `relate` stores a proposed, attributed reading with evidence; nothing in the
+  habitat infers causation.
+- **The new interface has had less review** than the kernel and governance code. The earlier interface remains at
+  `/classic`.
 - **One process, one owner.** The supervisor runs up to three inhabitants at once (conversation turns first), but
   inhabitants do not coordinate with each other.
 - **The kill switch cannot undo what landed.** A note already committed stays committed; a calendar change stays
