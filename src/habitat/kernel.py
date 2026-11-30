@@ -196,7 +196,10 @@ class Habitat:
                                     detail={"phase": "in_flight"})
             self.ledger.append(K.CAPABILITY_CANCELLED, mission_id=mission.id, session_id=session.id, actor="habitat",
                                data={**base, "phase": "in_flight", "receipt": receipt.model_dump(mode="json")})
-            raise
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise                              # this request itself is being torn down
+            raise Refused("The call was cancelled by the habitat's kill switch. Stop.") from None
         except KillEngaged as exc:
             receipt = self._receipt(mission, session, tool, idem, args_digest, "cancelled", detail={"phase": "not_sent"})
             self.ledger.append(K.CAPABILITY_CANCELLED, mission_id=mission.id, session_id=session.id, actor="habitat",

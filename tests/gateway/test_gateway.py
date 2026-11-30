@@ -437,8 +437,9 @@ async def test_cancelled_mid_flight_keeps_reservation(tmp_path):
     task = asyncio.create_task(h.post())
     await asyncio.wait_for(up.entered.wait(), 2)
     await h.calls.cancel_all()
-    with pytest.raises(BaseException):
-        await asyncio.wait_for(task, 2)
+    # Only the upstream call was cancelled (the kill switch), so the runtime gets a plain, non-retried refusal.
+    r = await asyncio.wait_for(task, 2)
+    assert r.status_code == 403 and r.json()["error"]["code"] == "kill.cancelled"
     [ab] = h.ledger.of(K.INFERENCE_ABORTED)
     assert ab.data["charged_usd"] == pytest.approx(0.25) and ab.data["reason"] == "cancelled"
     assert h.spend.spent() == pytest.approx(0.25)
