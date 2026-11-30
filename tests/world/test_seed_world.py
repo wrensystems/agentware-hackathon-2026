@@ -165,3 +165,12 @@ def test_profile_content_is_fictional_and_credential_free(profile: str, tmp_path
         host = next(d for d in domain if d)
         assert host.endswith((".example", ".invalid")), host
     assert not re.search(r"\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{20,}\b", blob)
+
+
+def test_research_profile_records_have_domains_from_their_subject_prefix():
+    expected = {"preference": "preference", "belief": "belief", "interest": "work", "question": "work",
+                "project": "work"}
+    for profile in PROFILES:
+        for r in load_profile_records(profile):
+            want = expected.get((r.subject or "").split(":")[0], "general")
+            assert r.domain == want, (profile, r.id, r.subject, r.domain)

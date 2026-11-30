@@ -60,28 +60,40 @@ def test_brief_is_general():
     assert not any(p.search(brief) for p in CREDENTIAL_SHAPES)
 
 
-def test_detect_one_hit_per_signal():
+def test_detect_one_hit_for_one_signal():
     hits = detect(_dctx({"life": {"signals": [signal()]}}))
     assert len(hits) == 1
     h = hits[0]
-    assert h.dedupe_key == "wellbeing:sleep-short-3"
-    assert h.objective == ("Look into a signal in the owner's own records and check in with them: "
+    assert h.dedupe_key == "wellbeing:2026-11-29"
+    assert h.objective == ("Look into what the owner's own records show this week and check in with them: "
                            "Three nights under six hours in the last five.")
     assert h.context["trigger"] == "signal"
     assert h.context["signal"] == signal()
+    assert h.context["signals"] == [signal()]
     assert h.context["query_text"] == "sleep_short_run Three nights under six hours in the last five."
 
 
-def test_detect_is_stable_and_capped_at_two():
-    world = {"life": {"signals": [signal("a"), signal("b"), signal("c")]}}
+def test_detect_three_signals_make_one_hit_carrying_all_three():
+    world = {"life": {"signals": [signal("a", summary="A."), signal("b", summary="B."), signal("c", summary="C.")]}}
+    hits = detect(_dctx(world))
+    assert len(hits) == 1
+    assert [s["key"] for s in hits[0].context["signals"]] == ["a", "b", "c"]
+    assert hits[0].context["signal"]["key"] == "a"
+    assert hits[0].objective.endswith("A.; B.; C.")
+
+
+def test_detect_is_stable_within_a_day_and_new_on_a_new_day():
+    world = {"life": {"signals": [signal("a"), signal("b")]}}
     first = detect(_dctx(world))
-    assert [h.dedupe_key for h in first] == ["wellbeing:a", "wellbeing:b"]
     assert [h.dedupe_key for h in detect(_dctx(world))] == [h.dedupe_key for h in first]
+    later = DetectContext(now=datetime(2026, 11, 30, 9, 0), memory=None, world=world, events=lambda **kw: [])
+    assert detect(later)[0].dedupe_key == "wellbeing:2026-11-30" != first[0].dedupe_key
 
 
 def test_detect_skips_malformed_signals_and_survives_malformed_worlds():
     world = {"life": {"signals": ["x", None, {"key": ""}, {"key": "k"}, {"summary": "s"}, signal("ok")]}}
-    assert [h.dedupe_key for h in detect(_dctx(world))] == ["wellbeing:ok"]
+    hits = detect(_dctx(world))
+    assert [s["key"] for s in hits[0].context["signals"]] == ["ok"]
     for bad in ({}, {"life": None}, {"life": {"signals": "nope"}}, {"life": []}, None, "world"):
         assert detect(_dctx(bad)) == []
     assert detect(None) == []  # type: ignore[arg-type]
