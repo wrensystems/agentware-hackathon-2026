@@ -68,7 +68,11 @@ async def _generic(call, orient: dict) -> int:
             f"that the habitat's machinery works. Through the tools this mission was granted I looked at: "
             + "; ".join(found) + ". A real inhabitant would reason about these and reply properly.") if found else            f"{LABEL}. This mission granted no tools I know how to exercise."
     await call("say", text=text)
-    await call("report", outcome="done", summary=f"{LABEL}. Exercised {len(found)} capability reads and said so.")
+    summary = f"{LABEL}. Exercised {len(found)} capability reads and said so."
+    if "relate" in tools:
+        # A stand-in cannot judge a connection between records, so it records none and says so honestly.
+        summary += " Recorded no connection: nothing worth raising can be judged by a scripted stand-in."
+    await call("report", outcome="done", summary=summary)
     print("inhabitant[scripted]: finished (generic)")
     return 0
 
