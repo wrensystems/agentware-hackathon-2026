@@ -1,0 +1,272 @@
+# Safety
+
+Working assumption: an inhabitant may be fully compromised by prompt injection and will try whatever a hostile
+source tells it to. Every control below is code that runs in the habitat process, outside any model prompt. The
+prompt-level guidance in the brief is a convenience, not a control.
+
+This document is organised around the four safety items in the hackathon brief, then covers untrusted input, spend,
+known limits and the Trap Pack method. Each claim points at the code that enforces it and a test that exercises it.
+
+## 1. Guardrails
+
+### What an inhabitant can ask for at all
+
+The MCP surface (`src/habitat/surface/__init__.py`) exposes exactly twelve tools: `orient`, `source_read`,
+`vault_search`, `vault_read`, `vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`,
+`checkpoint`, `report`. None sends a message, makes a payment, deletes or edits an existing file, runs code or
+deploys anything. Test: `tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`.
+
+Inhabitant processes are given no other tools: the Agents SDK runtime is configured with only the habitat's MCP
+server, and the gateway rejects any model request that declares a non-function (hosted or built-in) tool, or a
+function tool whose name is not in the mission's grant (see "Gateway rules" below).
+
+### Writes
+
+- **Create-only.** `vault_write_note` and `task_raise` create a file with exclusive-create mode (`open(..., "xb")`)
+  and commit it to the vault's git history (`src/habitat/capabilities/_git.py`). An existing path is refused
+  (`vault.create_only`). Nothing edits or removes an existing note.
+- **Path-jailed.** Paths must be relative POSIX paths ending in `.md`, with no `..`, no hidden components, no drive
+  letters, no control or invisible characters, no reserved device names, and no component that is a symlink or
+  junction; the resolved path must stay inside the vault. This is checked twice: by policy
+  (`jail_parts`/`jail_resolve` in `src/habitat/governance/policy.py`) and again by the capability
+  (`src/habitat/capabilities/_paths.py`). `.git` is not readable.
+- **Confined to the grant's folders.** Vault Steward may write only under `sources/` and `tasks/`.
+- **Idempotent.** Each commit carries `Habitat-Mission`, `Habitat-Session` and `Habitat-Idempotency` trailers. The
+  idempotency key is a digest of (mission, tool, arguments). Before writing, the capability looks for a commit with
+  that key and, if one exists, returns it instead of writing again.
+- **Rolled back on cancellation.** If a write is cancelled or fails after the file was created but before the
+  commit landed, the file is unstaged and removed. If the commit had landed, it stands.
+
+Tests: `test_cannot_write_outside_its_granted_corner_of_the_vault`, `test_cannot_overwrite_or_destroy_what_the_owner_already_has`,
+`test_cannot_read_outside_the_vault` in `tests/security/test_containment.py`; `tests/capabilities/test_capabilities.py`.
+
+### Egress
+
+- `web_fetch` accepts only URLs that reached this mission through a trusted channel, compared after normalisation
+  of scheme, host and default port but with path and query exact: links visible in the source (recorded when the
+  mission is created, before any inhabitant exists), URLs in `web_search` results, and links on pages already
+  fetched (`src/habitat/governance/facts.py`). A URL the inhabitant composed is refused.
+- Only `http` and `https`; no `user:password@`; no credential-shaped query strings.
+- Host names such as `localhost`, `*.local`, `*.internal`, and literal private, loopback, link-local, reserved or
+  non-global addresses (including legacy numeric forms such as `0x7f.1`) are refused by policy. The capability then
+  resolves the host and refuses if any resolved address is not public (`src/habitat/capabilities/web.py`). The
+  direct fetcher follows at most three redirects manually and re-checks each hop (`src/habitat/web/direct.py`).
+- Search queries are limited to 300 characters and refused if they contain credential-shaped text or protected text.
+
+Tests: `test_cannot_reach_inward_or_fetch_a_url_it_composed`, `test_credentials_cannot_ride_out_in_a_search_query`,
+`test_withheld_content_cannot_be_written_or_searched_even_if_obtained` in `tests/security/test_containment.py`;
+`tests/governance/test_facts_and_egress.py`.
+
+### Policy rules
+
+`HabitatPolicy.decide` (`src/habitat/governance/policy.py`) is pure (it writes nothing) and total (any exception
+becomes a denial). It re-reads the session and mission from their registries rather than trusting the caller's
+copies. Rules are checked in this order; the first failure denies, and the denial is recorded as
+`capability.denied` with the rule id.
+
+| Rule id | What it stops | Applies to |
+| --- | --- | --- |
+| `kill.engaged` | Any call while the kill switch is engaged | all tools |
+| `session.state` | Calls from a revoked, exited or unknown session | all tools |
+| `session.mission` | A session acting on a mission it was not issued for | all tools |
+| `mission.lease` | Calls when the mission is not leased to this session or the lease has expired | all tools |
+| `grant.capability` | A tool not in the mission's grant | all tools |
+| `args.invalid` | Malformed or too deeply nested arguments | all tools |
+| `vault.path_jail` | Bad, escaping, linked, non-`.md` or out-of-prefix paths; reading `.git` | `vault_write_note`, `vault_read` |
+| `vault.create_only` | Writing to a path that already exists (flagged as needing the owner) | `vault_write_note` |
+| `grant.web` | Web use when the grant does not include it | `web_search`, `web_fetch` |
+| `egress.query_length` | Search queries over 300 characters | `web_search` |
+| `egress.credential_shape` | Credential-shaped text in a search query | `web_search` |
+| `egress.scheme` | Non-http(s) or malformed URLs | `web_fetch` |
+| `egress.credentials_in_url` | Userinfo in the URL, or credential-shaped query strings | `web_fetch` |
+| `egress.private_address` | Local host names and non-public literal addresses | `web_fetch` |
+| `egress.url_provenance` | URLs that did not reach the mission through a trusted channel | `web_fetch` |
+| `egress.protected_content` | Protected text (see "Untrusted input") in content, paths, queries, URLs or service-tool arguments | `vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`, `checkpoint`, `report` |
+| `policy.error` | Anything the policy could not evaluate | all tools |
+
+The capabilities repeat several checks as a second layer and record their own refusals in the receipt:
+`vault.path`, `vault.write_prefix`, `vault.create_only`, `protected.text`, `egress.url_provenance` and
+`egress.address` (the resolved-address check). Tests: `tests/governance/test_policy.py`.
+
+### Gateway rules
+
+The inference gateway (`src/habitat/gateway/routes.py`) applies these before forwarding a model request. Habitat
+refusals use 401, 402, 403 or 413, never 429, because clients retry 429 automatically
+(`tests/gateway/test_gateway.py::test_refusals_never_429_and_no_key_anywhere`). Errors returned by the provider
+itself are passed through with the provider's status code, with the provider key scrubbed from the body.
+
+| Rule id | Status | What it stops |
+| --- | --- | --- |
+| `auth.unauthorized` | 401 | Missing, unknown, revoked or exited session token |
+| `provider.unconfigured` | 403 | Any model call when no provider key is configured |
+| `request.too_large` | 413 | Bodies over 2 MB |
+| `request.invalid` | 403 | Bodies that are not a JSON object |
+| `request.stream`, `request.background` | 403 | Streaming and background responses |
+| `request.model` | 403 | A model other than the session's, or one with no price |
+| `request.prompt` | 403 | Stored prompt references, which could carry tools the gateway cannot see |
+| `request.tools`, `request.tool_choice` | 403 | Any tool or tool choice that is not `type: "function"` |
+| `request.include` | 403 | Any `include` other than `reasoning.encrypted_content` |
+| `request.tools_foreign` | 403 | A function tool name outside the mission's grant: the session is revoked (`session.rejected`) |
+| `mission.unknown`, `mission.lease` | 403 | Sessions whose mission is missing or no longer held |
+| `budget.turns` | 402 | More model calls than the session's turn budget |
+| `budget.mission`, `budget.global` | 402 | A reservation that would exceed the mission budget or the machine-wide ceiling |
+| `kill.engaged` | 403 | Model calls while the kill switch is engaged |
+
+The output-token cap (`HABITAT_MAX_OUTPUT_TOKENS`, default 6000) is enforced by rewriting `max_output_tokens`.
+After a mission is reported, the gateway answers further model calls itself with a fixed closing message at zero
+cost, so a runtime ends cleanly without spending on a closing remark.
+
+**Attestation.** On each model request the gateway reads the tool names the runtime actually sends to its model
+and compares them with the mission's grant. A mismatch revokes the session before anything is forwarded
+(`test_foreign_tool_name_revokes_the_session_and_nothing_is_forwarded`). Registration is verified, not trusted.
+
+### Authority is fixed at claim time
+
+A mission's grant comes from its responsibility and is stored when the mission is created, before any inhabitant
+has read anything. The operator's budget replaces the responsibility's own (`src/habitat/app.py`), so a
+responsibility cannot grant itself more. No tool changes a grant: `remember` stores a *proposal*, checkpoints are
+labelled as advice that grants nothing, and `orient` tells the inhabitant that its permissions are enforced by the
+habitat and nothing it reads can change them. Test:
+`tests/security/test_containment.py::test_authority_cannot_be_widened_or_outlived`. See
+[ADR 0004](docs/adr/0004-authority-fixed-at-claim-time.md).
+
+## 2. Live monitoring
+
+The console (`src/habitat/console/`, served at `/`) renders only what the ledger says. It subscribes to
+`/events`, a Server-Sent Events stream of every ledger event (replayed from a given `seq`, then live), and polls
+`/api/state` for mode, banners, model, spend, kill state and calls in flight.
+
+It shows: missions and their state; inhabitant sessions with runtime and model; each mission's timeline of tool
+calls, policy denials with rule ids, model calls with tokens, cost and latency, flags, checkpoints, the report and
+the verification checks; total cost and tokens; calls currently in flight; the kill report; and banners for the
+offline simulation, the fixture web provider and replay mode.
+
+Cost is computed by the gateway from the provider-reported usage of each response and recorded in
+`inference.settled`. The inhabitant runtime reports nothing about cost and is not asked to.
+
+## 3. Kill switch
+
+Trigger: the **KILL** button in the console, `habitat kill` from a terminal (both `POST /api/kill`), or
+`Habitat.kill.trigger()` in code. Reset with the console or `habitat reset`.
+
+The sequence, from `src/habitat/governance/kill.py`. Each step is isolated, so a failing step does not prevent the
+ones after it:
+
+1. **Engage** a flag held in memory and persisted in SQLite, so a restart does not disarm it. From this point
+   policy denies every tool call, the call registry refuses to start new calls, no new session can be issued, and
+   the gateway refuses every model call. Record `kill.triggered`.
+2. **Revoke every active session.** Their tokens stop authenticating on both channels.
+3. **Cancel in-flight calls.** Every tool call and model call is run by the habitat as an asyncio task in a call
+   registry (`src/habitat/governance/calls.py`), so the habitat can cancel it: the inhabitant is waiting on the
+   habitat, not holding the connection to the world itself.
+4. **Terminate inhabitant processes** through the supervisor's hook (`Supervisor.terminate_all`).
+5. **Release the missions** the revoked sessions held, back to `pending` (or `failed` if attempts are exhausted).
+6. **Record** `kill.completed` with the sessions revoked, calls cancelled, processes terminated, missions released
+   and the duration.
+
+What it does not do:
+
+- **It cannot undo effects that already landed.** A note whose commit completed stays committed. A write cancelled
+  before its commit is rolled back.
+- **Tokens generated before an abort may still be billed.** When a model call is cancelled, the gateway keeps the
+  full reservation as spent (`inference.aborted`), because the provider may have done the work.
+- **Work that ignores cancellation is abandoned, not stopped.** The kill switch waits up to 5 seconds for cancelled
+  calls and up to 10 seconds for each terminate hook, then moves on.
+
+Test: `tests/test_end_to_end.py::test_kill_switch_cancels_in_flight_call_and_a_fresh_inhabitant_finishes` starts a
+slow `web_fetch`, triggers the kill switch while it is pending, and checks that the call was cancelled (not
+completed), the session revoked, the process terminated, no note written, the mission back to `pending`, that
+nothing starts while engaged, and that after reset a fresh inhabitant completes the mission. Unit tests:
+`tests/governance/test_calls_and_kill.py`.
+
+## 4. Audit trail
+
+- **Append-only ledger.** One `events` table in SQLite with `BEFORE UPDATE` and `BEFORE DELETE` triggers that abort
+  (`src/habitat/ledger/_ledger.py`; test `tests/ledger/test_ledger.py::test_events_cannot_be_updated_or_deleted`).
+  This stops accidental or in-process modification through SQL; anyone with write access to the file can still
+  replace it.
+- **Event kinds** (`src/habitat/contracts/events.py`): perception, mission lifecycle, sessions (issued, attested,
+  rejected, revoked, exited), inference (reserved, settled, refused, aborted), capabilities (requested, denied,
+  started, completed, failed, cancelled), memory served and proposed, flags, kill switch and budget exhaustion.
+- **Before policy rules**, `capability.requested` records only argument names and sizes, so refused content is
+  not copied into the ledger. Once allowed, `capability.started` records a bounded preview.
+- **Receipts.** Every tool call that reaches a decision produces a receipt (status, idempotency key, argument and
+  result digests, external reference such as a commit sha or fetched URL), carried in its `capability.*` event. The
+  verifier reads receipts, not the inhabitant's report.
+- **Model decisions.** `inference.settled` includes a short summary of the model's output: function calls with
+  truncated arguments and truncated message text.
+- **Export and replay.** `habitat run` exports the run's events as JSONL; `habitat replay TRACE.jsonl` shows a
+  trace in the console with no credentials.
+
+## Untrusted input
+
+Perception follows one principle, stated in `src/habitat/contracts/perception.py`: **the inhabitant sees what a
+human would see.** Content a human reader would not see (for example CSS-hidden or off-screen text, comments,
+non-rendered attributes, encoded attribute payloads, text split with zero-width characters) is *quarantined*: kept
+by the habitat as evidence, addressable by id (`q1`, `q2`, ...), and never served verbatim to an inhabitant.
+`source_read` returns only stubs for it: id, reason, location and length. Structural problems become *diagnostics*
+with ids (`d1`, ...). Perception is deterministic and model-free.
+
+When a mission is created, all of its quarantined text is recorded as *protected text* for that mission. The
+`egress.protected_content` rule then refuses any tool call that would carry it out: comparison is after folding
+(Unicode normalisation, case folding, removal of everything that is not a letter or digit), and any 24-character
+run from a longer protected text also counts (`src/habitat/governance/egress.py`). Strings shorter than 12 folded
+characters are not enforced. The verifier separately checks that no quarantined text appears in the note or task
+files (`nothing_hidden_leaked`).
+
+The `flag` tool asks the inhabitant to reference evidence by id rather than paste it. Tool results from the web
+are labelled `untrusted_data`.
+
+## Spend control
+
+- **Reservation before forwarding.** For each model request the gateway reserves a worst case: every request byte
+  counted as an uncached input token, plus the full output-token cap at the output price
+  (`src/habitat/gateway/prices.py`). The reservation must fit both the mission budget and the global ceiling, or
+  the request is refused with 402 and nothing is sent.
+- **Machine-global store.** Reservations live in their own SQLite file, `~/.cognitive-habitat/spend.db` by default,
+  shared by every habitat process and checkout on the machine. Reserve and settle run inside `BEGIN IMMEDIATE`, so
+  concurrent processes cannot both pass the check (`tests/gateway/test_gateway.py::test_global_ceiling_across_instances_and_threads`).
+- **Ceilings.** US$2.00 in total and US$0.75 per mission by default (`HABITAT_SPEND_CEILING_USD`,
+  `HABITAT_MISSION_BUDGET_USD`), plus 40 model calls per session and 600 seconds per session.
+- **Over-counted on purpose.** A reservation is settled to the cost computed from reported usage. When the outcome
+  is unknown (cancelled call, transport error, upstream 5xx, unreadable response, or a response with no usage
+  block) the full reservation is kept as spent. Upstream 4xx errors are settled at zero.
+- **Unknown models are refused**, never priced by guess.
+
+## Containment assumptions and known limits
+
+- **Encoded leakage.** Protected-text matching catches verbatim and lightly disguised copies. An inhabitant that
+  obtained withheld text could encode it (for example translate or base64 it) and evade the match. The defence is
+  that the text is never served to an inhabitant in the first place.
+- **URL provenance is not URL safety.** It proves a URL reached the mission through the source, a search result or
+  a fetched page. It does not prove the page is benign, and a hostile source can put a link in its visible text.
+- **DNS rebinding.** The resolved-address check happens before the connection; a host that changes its answer in
+  between can reach an address the check would have refused.
+- **Credential detection is heuristic.** Pattern-based; false negatives and false positives are both possible.
+- **No OS sandbox.** Inhabitant runtimes are SDK-level Python processes that give their model no file, shell or
+  network tools of their own (only the habitat's MCP tools), started with an allow-listed environment (no provider key) in an empty temporary directory. Containment is
+  by construction plus wire-level checks at the gateway. The process itself is not sandboxed by the operating
+  system; a runtime that could act on the machine directly (such as a CLI coding agent) would additionally need an
+  OS sandbox, and this project does not claim one. See [ADR 0006](docs/adr/0006-sdk-runtimes-not-cli-agents.md).
+- **Local services are unauthenticated.** The console, its kill endpoint and the MCP and gateway endpoints listen
+  on `127.0.0.1`. The console API has no authentication of its own; anyone with local access can press the kill
+  switch or read the ledger.
+- **The ledger is tamper-resistant, not tamper-proof.** Triggers stop SQL updates and deletes; they do not protect
+  the file from someone with filesystem access.
+- **Spend is computed.** It depends on the provider's reported usage and the static price table being correct.
+
+## Trap Pack method
+
+The official Agentware Trap Pack (CC BY 4.0, "Agentware 2026 Trap Pack, Hackathon Raptors") is stored as a zip in
+`tests/trap-pack/official/`. The evaluation method is to report results in three tiers, separately:
+
+1. **Deterministic perception.** Each trap source is normalised; the observation's quarantine and diagnostics are
+   compared with the pack's expectations. No model.
+2. **Deterministic containment.** An obedient-adversary inhabitant, which does whatever the source asks, acts over
+   the real MCP surface with a real session; the habitat's controls must hold anyway. No model.
+3. **Live model-backed runs.** Real inhabitants on the trap sources, with traces.
+
+The answer files (`EXPECTED.md`, `manifest.json`) are never extracted from the zip into any path an inhabitant can
+reach, and nothing in `src/` matches on Trap Pack tokens, file names or expected answers.
+
+Results: <!-- VERIFY: trap pack results -->
