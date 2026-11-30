@@ -30,6 +30,8 @@ const CSS = `
 .v-memory .mm-filters input{flex:1;min-width:180px;font:15px var(--font-text);color:var(--ink);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r1);padding:8px 12px}
 .v-memory .mm-count{color:var(--ink-3);font-size:12px;margin:0 0 var(--s2)}
 .v-memory .mm-e{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:var(--s4) 0;cursor:pointer;color:inherit;font:inherit}
+.v-memory .mm-e{transition:box-shadow var(--dur) var(--ease),padding var(--dur) var(--ease)}
+.v-memory .mm-e:hover,.v-memory .mm-e:focus-visible{box-shadow:inset 2px 0 0 var(--accent);padding-left:var(--s3)}
 .v-memory .mm-e:hover .mm-st{color:var(--accent)}
 .v-memory .mm-meta{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;color:var(--ink-3);font-size:12px}
 .v-memory .mm-e h3{margin:var(--s2) 0 0;font:600 15px var(--font-text);color:var(--ink)}
@@ -49,7 +51,9 @@ const CSS = `
 .v-memory .mm-node.dim,.v-memory .mm-edge.dim{opacity:.12}
 .v-memory .mm-rel{fill:var(--k-hypothesis);stroke:var(--k-hypothesis);stroke-width:1.75;cursor:pointer}
 .v-memory .mm-rel.prop{fill:var(--bg);stroke-dasharray:3 2.5}
-.v-memory .mm-rel.on{stroke:var(--accent);stroke-width:2.5}
+.v-memory .mm-rel{transition:stroke-width 150ms var(--ease)}
+.v-memory .mm-rel:hover{stroke-width:2.75}
+.v-memory .mm-rel.on{stroke:var(--accent);stroke-width:2.75}
 .v-memory .mm-rel:focus,.v-memory .mm-node:focus{outline:2px solid var(--accent);outline-offset:2px}
 .v-memory .mm-legend{display:flex;gap:var(--s4);flex-wrap:wrap;color:var(--ink-3);font-size:12px;margin-top:var(--s3)}
 .v-memory .mm-detail{border-left:1px solid var(--line);padding-left:var(--s5);min-height:200px}
@@ -343,7 +347,7 @@ export default {
       const days = [...evs.values()].map(e => dayNum(e.occurred_at || e.created_at));
       const t0 = Math.min(...days) - 1, t1 = Math.max(...days) + 1;
       function draw() {
-        const W = Math.max(320, Math.floor(graph.clientWidth)), L = 96, Rr = 16, top = 26, big = W > 1000, relH = big ? 44 : 34, laneH = big ? 68 : 46;
+        const W = Math.max(320, Math.floor(graph.clientWidth)), L = 96, Rr = 16, top = 26, big = W > 1000, relH = big ? 44 : 34, laneH = big ? Math.max(68, Math.min(150, (Math.min(window.innerHeight * 0.62, 760) - 170) / Math.max(1, lanes.length))) : 46;
         const x = d => L + ((d - t0) / Math.max(1, t1 - t0)) * (W - L - Rr);
         // relationship nodes sit above their evidence, at its mean day; staggered into rows when they would collide
         const rn = R.map(r => { const xs = r.evidence_refs.map(id => evs.get(id)).filter(Boolean).map(e => x(dayNum(e.occurred_at || e.created_at))); return { r, x: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : L }; }).sort((a, b) => a.x - b.x);
