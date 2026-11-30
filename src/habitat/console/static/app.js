@@ -123,7 +123,6 @@ function setConn(up) {
 async function connect() {
   clearTimeout(retryT);
   if (!bootDone) { // skip the replay of history: start from the newest event
-    try { const evs = await api('/api/events?limit=1&after=999999999'); void evs; } catch { /* ignore */ }
     try { const st = await api('/api/state'); if (st && typeof st.last_seq === 'number') lastSeq = st.last_seq; } catch { /* ignore */ }
   }
   es = new EventSource(`/events?after=${lastSeq}`);

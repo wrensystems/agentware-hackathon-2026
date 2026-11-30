@@ -144,6 +144,8 @@ label.field { display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
 .stage { position: relative; display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .topbar { display: flex; align-items: center; justify-content: flex-end; gap: var(--s4); height: 56px; padding: 0 var(--s6); flex: none; }
 .conn { margin-right: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--attention); }
+.conn[hidden] { display: none; }
+[hidden] { display: none !important; }
 .conn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--attention); animation: pulse 1.4s ease-in-out infinite; }
 .cluster { display: flex; align-items: center; gap: var(--s4); font-size: 12.5px; color: var(--ink-2); min-width: 0; }
 .cluster .who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; cursor: default; padding: 0; color: var(--ink-3); }
