@@ -37,7 +37,7 @@ The demonstration job is Vault Steward, registered as one *responsibility* — t
 - **Honesty in code and docs:** label simulations as simulations; do not claim guarantees the code cannot keep.
 - **Cross-platform:** develops on Windows, judged on macOS/Linux. Use `pathlib`, argument lists for subprocesses
   (never `shell=True`), explicit `encoding="utf-8"`, and no POSIX-only or Windows-only calls without a fallback.
-- **Commits:** small, descriptive, ending with the `Co-Authored-By` line given in your brief. Push your branch and
+- **Commits:** small, descriptive, with **no** `Co-Authored-By` line and no AI attribution of any kind, in commits or PR bodies. Push your branch and
   open one PR against `main` with `gh pr create`. Do not merge.
 
 ## Composition contract (factory per package; the root in `habitat.app` wires these)
