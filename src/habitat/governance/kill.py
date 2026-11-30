@@ -40,9 +40,14 @@ class HabitatKillSwitch:
         self._ledger = ledger
         self._hooks: list[Callable[[], Awaitable[list[int]]]] = []
         self._lock: asyncio.Lock | None = None
+        self._stopping = 0
 
     def engaged(self) -> bool:
         return self._state.engaged()
+
+    def stopping(self) -> bool:
+        """True while a trigger is in progress (between engaging and recording completion)."""
+        return self._stopping > 0
 
     def on_terminate(self, hook: Callable[[], Awaitable[list[int]]]) -> None:
         self._hooks.append(hook)
@@ -50,8 +55,12 @@ class HabitatKillSwitch:
     async def trigger(self, *, reason: str, actor: str = "owner") -> KillReport:
         if self._lock is None:
             self._lock = asyncio.Lock()
-        async with self._lock:
-            return await self._trigger(reason, actor)
+        self._stopping += 1
+        try:
+            async with self._lock:
+                return await self._trigger(reason, actor)
+        finally:
+            self._stopping -= 1
 
     async def _trigger(self, reason: str, actor: str) -> KillReport:
         started = time.monotonic()
