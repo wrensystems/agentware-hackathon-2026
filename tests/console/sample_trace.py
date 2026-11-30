@@ -171,4 +171,24 @@ def build_sample_trace() -> list[Event]:
     add(K.MISSION_CREATED, 1.0, D, responsibility="vault-steward", objective="File duplicate-notes.md",
         observation_id="obs_4", grant={"capabilities": ["vault_write"]})
     add(K.MISSION_FAILED, 1.0, D, reason="attempts exhausted")
+
+    # ---- expansion: a conversation turn, the owner's world, owner authority -----------------
+    E, S4 = "mis_e5f6a7b8c9d0", "ses_4pydantic0"
+    add(K.OWNER_SAID, 1.0, E, actor="owner", thread_id="thr_1", message_id="msg_1", text="How did I sleep?")
+    add(K.MISSION_CREATED, 0.1, E, responsibility="companion", objective="Respond to the owner",
+        observation_id=None, grant={"capabilities": ["say", "memory_search", "home_set"]})
+    add(K.SESSION_ISSUED, 0.5, E, S4, runtime="pydantic-ai", model="gpt-5-mini")
+    add(K.MEMORY_ADDED, 0.2, actor="owner", record_id="mem_new", kind="self_report", domain="sleep", source="owner")
+    add(K.MEMORY_REVISED, 0.2, actor="owner", record_id="mem_prop_2", status="active")
+    add(K.APPROVAL_REQUESTED, 0.3, E, S4, approval_id="apr_1", capability="home_set", rule="home.device-not-granted",
+        reason="front_door_lock is not in this grant's devices", args_preview='{"device": "front_door_lock"}')
+    add(K.APPROVAL_GRANTED, 0.5, E, actor="owner", approval_id="apr_1")
+    add(K.APPROVAL_USED, 0.3, E, S4, approval_id="apr_1", call_id="cap_e1")
+    add(K.WORLD_CHANGED, 0.2, E, S4, organ="home", change="device.set",
+        detail={"device": "front_door_lock", "state": {"locked": True}}, simulated=True)
+    add(K.APPROVAL_DENIED, 0.3, E, actor="owner", approval_id="apr_2")
+    add(K.TRIGGER_FIRED, 0.2, responsibility="morning-brief", dedupe_key="morning:today", objective="Brief the owner",
+        context={"trigger": "morning"})
+    add(K.INHABITANT_SAID, 0.4, E, S4, thread_id="thr_1", message_id="msg_2", text="About six hours.",
+        runtime="pydantic-ai")
     return ev
