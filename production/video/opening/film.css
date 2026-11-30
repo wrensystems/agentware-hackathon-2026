@@ -1,0 +1,53 @@
+/* Cognitive Habitat film identity: matches the application console exactly. */
+@font-face {
+  font-family: "Fraunces";
+  src: url("assets/fonts/font-fraunces.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("assets/fonts/font-inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+:root {
+  --paper: #f6f3ec;
+  --ink: #1c1a16;
+  --ink-2: #4f4b43;
+  --muted: #8b867b;
+  --accent: #1f5c4d;
+  --hairline: #e4ddd0;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  margin: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+#root { position: relative; width: 1920px; height: 1080px; background: var(--paper); color: var(--ink); }
+.layer { position: absolute; inset: 0; }
+.stack {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.display { font-family: "Fraunces", serif; font-weight: 380; letter-spacing: -0.015em; color: var(--ink); }
+.line { font-size: 92px; line-height: 1.15; }
+.line + .line { margin-top: 30px; }
+.w { display: inline-block; }
+.accent { color: var(--accent); }
+.eyebrow {
+  font-family: "Inter", sans-serif; font-weight: 500; font-size: 30px;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 56px;
+}
+.name { font-size: 176px; line-height: 1.05; letter-spacing: -0.025em; font-weight: 360; }
+.rule { width: 760px; height: 2px; background: var(--accent); margin: 44px 0 44px; }
+.sub { font-family: "Inter", sans-serif; font-weight: 400; font-size: 42px; line-height: 1.4; color: var(--ink-2); }
+.foot {
+  position: absolute; left: 0; right: 0; bottom: 78px; text-align: center;
+  font-family: "Inter", sans-serif; font-weight: 400; font-size: 31px; letter-spacing: 0.01em; color: var(--muted);
+}
+.small { font-family: "Inter", sans-serif; font-size: 31px; color: var(--muted); letter-spacing: 0.01em; }
+.small.link { color: var(--ink-2); font-weight: 500; }

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="film.css" />
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+      <!-- Beat 1: the thesis -->
+      <section id="thesis" class="clip layer" data-start="0" data-duration="5.1" data-track-index="0">
+        <div id="thesis-drift" class="stack">
+          <h1 id="line-a" class="display line">
+            <span class="w">The</span> <span class="w">inhabitants</span> <span class="w">can</span> <span class="w">change.</span>
+          </h1>
+          <div id="thesis-rule" class="rule" style="width: 180px; margin: 46px 0 40px"></div>
+          <h1 id="line-b" class="display line" style="margin-top: 0">
+            <span class="w">The</span> <span class="w">habitat</span> <span class="w">persists.</span>
+          </h1>
+        </div>
+      </section>
+
+      <!-- Beat 2: resolve -->
+      <section id="title" class="clip layer" data-start="5" data-duration="5" data-track-index="1">
+        <div id="title-drift" class="stack" style="padding-bottom: 120px">
+          <h1 id="name" class="display name"><span class="w">Cognitive</span> <span class="w">Habitat</span></h1>
+          <div id="rule" class="rule"></div>
+          <p id="sub" class="sub">An agent you can walk away from. An intelligence that walks with you.</p>
+        </div>
+        <div id="credits" class="foot" style="bottom: 84px">
+          <p id="link" class="small link">github.com/wrensystems/agentware-hackathon-2026</p>
+          <p id="milestone" class="small" style="margin-top: 14px">Agentware 2026 · first public milestone</p>
+        </div>
+      </section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const soft = "power2.out";
+
+      // Beat 1 (0.0 - 5.0)
+      tl.fromTo("#line-a .w", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.9, ease: soft, stagger: 0.14 }, 0.3);
+      tl.fromTo("#thesis-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.9, ease: "power2.inOut" }, 1.5);
+      tl.fromTo("#line-b .w", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.9, ease: soft, stagger: 0.14 }, 2.0);
+      tl.fromTo("#thesis-drift", { scale: 1 }, { scale: 1.02, duration: 5.1, ease: "none" }, 0);
+      tl.to("#thesis-drift", { opacity: 0, duration: 0.6, ease: "sine.inOut" }, 4.4);
+
+      // Beat 2 (5.0 - 10.0): everything settled by 8.4, final 1.5 s is a still hold
+      tl.fromTo("#name .w", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 1.1, ease: soft, stagger: 0.22 }, 5.1);
+      tl.fromTo("#rule", { scaleX: 0 }, { scaleX: 1, duration: 1.0, ease: "power2.inOut" }, 5.9);
+      tl.fromTo("#sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.9, ease: soft }, 6.5);
+      tl.fromTo("#link", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "sine.out" }, 7.1);
+      tl.fromTo("#milestone", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "sine.out" }, 7.4);
+      tl.fromTo("#title-drift", { scale: 1 }, { scale: 1.02, duration: 3.3, ease: "sine.out" }, 5.1);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

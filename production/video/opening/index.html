@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="film.css" />
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="13" data-width="1920" data-height="1080">
+      <!-- Beat 1 + 2: the challenge, then our answer -->
+      <section id="premise" class="clip layer" data-start="0" data-duration="8.7" data-track-index="0">
+        <div id="premise-drift" class="stack">
+          <p id="eyebrow" class="eyebrow">Agentware 2026 &nbsp;·&nbsp; Open Track</p>
+          <h1 id="challenge" class="display line">
+            <span class="w">&ldquo;An</span> <span class="w">agent</span> <span class="w">you</span>
+            <span class="w">can</span> <span class="w">walk</span> <span class="w">away</span>
+            <span class="w">from.&rdquo;</span>
+          </h1>
+          <h1 id="answer" class="display line">
+            <span class="w">And</span> <span class="w">an</span> <span class="w">intelligence</span>
+            <span class="w">that</span> <span class="w">walks</span> <span class="w accent">with</span>
+            <span class="w">you.</span>
+          </h1>
+        </div>
+      </section>
+
+      <!-- Beat 3: title -->
+      <section id="title" class="clip layer" data-start="8.6" data-duration="4.4" data-track-index="1">
+        <div id="title-drift" class="stack">
+          <h1 id="name" class="display name"><span class="w">Cognitive</span> <span class="w">Habitat</span></h1>
+          <div id="rule" class="rule"></div>
+          <p id="sub" class="sub">A persistent, governed environment that intelligences inhabit.</p>
+        </div>
+        <p id="foot" class="foot">Everything shown is recorded live. The person is fictional; the home is a simulation.</p>
+      </section>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const soft = "power2.out";
+
+      // Beat 1 (0.0 - 4.2)
+      tl.fromTo("#eyebrow", { opacity: 0 }, { opacity: 1, duration: 1.0, ease: "sine.out" }, 0.3);
+      tl.fromTo("#challenge .w", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.9, ease: soft, stagger: 0.13 }, 0.9);
+      tl.fromTo("#premise-drift", { scale: 1 }, { scale: 1.02, duration: 8.7, ease: "none" }, 0);
+
+      // Beat 2 (4.2 - 8.6): the challenge recedes, the answer arrives beneath it
+      tl.to("#eyebrow", { opacity: 0, duration: 0.8, ease: "sine.inOut" }, 4.2);
+      tl.to("#challenge", { opacity: 0.3, y: -34, duration: 1.2, ease: "sine.inOut" }, 4.2);
+      tl.fromTo("#answer .w", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.9, ease: soft, stagger: 0.13 }, 4.9);
+      tl.to("#premise-drift", { opacity: 0, duration: 0.6, ease: "sine.inOut" }, 8.0);
+
+      // Beat 3 (8.6 - 13.0): title, hairline, sub-line, note; settled by 11.6 for a clean hold
+      tl.fromTo("#name .w", { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 1.1, ease: soft, stagger: 0.22 }, 8.7);
+      tl.fromTo("#rule", { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: "power2.inOut" }, 9.5);
+      tl.fromTo("#sub", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.9, ease: soft }, 10.1);
+      tl.fromTo("#foot", { opacity: 0 }, { opacity: 1, duration: 0.9, ease: "sine.out" }, 10.7);
+      tl.fromTo("#title-drift", { scale: 1 }, { scale: 1.02, duration: 2.9, ease: "sine.out" }, 8.7);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
