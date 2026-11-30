@@ -1,6 +1,15 @@
 # Cognitive Habitat
 
-Agentware 2026, Open Track.
+*An agent you can walk away from. An intelligence that walks with you.*
+
+**[Watch the film](https://youtu.be/WLEIyAmqPQ8)** &nbsp;·&nbsp; **[Explore the interactive showcase](https://cognitive-habitat.vercel.app/)** &nbsp;·&nbsp; Agentware 2026, Open Track
+
+| | |
+| --- | --- |
+| **Demonstration film** (2 min 37 s) | <https://youtu.be/WLEIyAmqPQ8> — one live take of the real application: a file lands in the inbox and an unattended mission runs to a result the habitat verifies; two different runtimes answer one conversation; a refused request is approved once; everything is stopped and resumed. Waits on the model are shown at 4× and labelled. |
+| **Interactive showcase** | <https://cognitive-habitat.vercel.app/> — the real interface over a recorded habitat: genuine model-backed missions, conversations and a kill switch stop, with about 90 days of synthetic history for a fictional person. No model is connected there and changes are simulated in the browser. Source and data provenance are on the `production/showcase` branch. |
+
+> **The inhabitants can change. The habitat persists.**
 
 Cognitive Habitat is a persistent, governed environment that a person can talk to and that acts for them across
 several territories of their life: a calendar, a task list, a home and a body of personal records (sleep,
@@ -8,11 +17,6 @@ heart-rate variability, mood, journal, beliefs and more). It holds the state, th
 agent runtimes (its "inhabitants") are summoned to do work in it and leave. In this repository the person is
 fictional and all of that data is synthetic. The home is a labelled simulation. The project is continuing: the
 Agentware 2026 submission is one milestone of it, not its boundary.
-
-**See it without installing anything:** <https://cognitive-habitat.vercel.app> is a public, static showcase of the
-application: the real interface over a recorded habitat (genuine model-backed missions, conversations and a kill
-switch stop, plus about 90 days of synthetic history for a fictional person). No model is connected there and
-changes are simulated in the browser; its source and data provenance are on the `production/showcase` branch.
 
 ## The inhabitants can change. The habitat persists.
 
@@ -50,6 +54,7 @@ The habitat is meant to know the person and to act for them, and neither is an a
 - [Kill switch](#kill-switch), [Traces and the Trap Pack](#traces-and-the-trap-pack)
 - [Latest changes](#latest-changes)
 - [Roadmap](#roadmap-intentions-not-features)
+- [How it was made](#how-it-was-made)
 - [Repository map](#repository-map), [Limitations](#limitations-and-what-is-simulated), [Licence](#licence)
 
 ## What was submitted to Agentware
@@ -197,10 +202,10 @@ refused before it is sent. Set `HABITAT_PROACTIVE=0` to stop the habitat from ru
 briefing, wellbeing check-ins) on its own.
 
 Observed: a Vault Steward mission took one to two minutes and cost between US$0.03 and US$0.13 (the higher figure
-is a run with a dozen web searches and fetches). The 20 Trap Pack files cost US$0.87 in total. A conversation turn
+is a run with a dozen web searches and fetches). The 20 Trap Pack files cost US$0.91 in total on the latest live run. A conversation turn
 took 18 to 44 seconds and cost US$0.03 to US$0.04 in trace 07. A model call cancelled by the kill switch is charged
 its whole worst-case reservation (US$0.15 to US$0.25 in our runs), on purpose. Inhabitant spend across all
-development runs so far is about US$2.7.
+development, qualification and recording runs is about US$6.7 of the US$30 authorised.
 
 ## What you can do in the habitat
 
@@ -481,6 +486,18 @@ None of the following exists in the repository today. It is direction, not a com
   allow-listed environment in an empty temporary directory. Containment rests on that construction and on wire-level
   checks, not on an operating-system sandbox.
 - More in [SAFETY.md](SAFETY.md#containment-assumptions-and-known-limits).
+
+## How it was made
+
+- **Development:** written with AI assistance (Claude Code, with delegated sub-agents) under human direction and
+  review; see [AGENT.md](AGENT.md). Commits carry the repository owner's identity only.
+- **Inhabitant inference:** OpenAI (`gpt-6.2-sol`) through the habitat's own gateway. **Web retrieval:** Keenable's
+  keyless or keyed endpoints, with Wikipedia and arXiv as fallbacks.
+- **Film:** recorded from the live application with Playwright; title sequences rendered with HyperFrames; assembled
+  with FFmpeg. Where the film carries audio, the narration is a synthetic voice and the soundtrack an instrumental,
+  both generated with ElevenLabs. Sources, the recording script and a production manifest are on the
+  `production/video` branch.
+- **Showcase:** a static build of the interface over a recorded snapshot, hosted on Vercel.
 
 ## Licence
 
