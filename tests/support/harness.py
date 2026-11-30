@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx2
 
-from habitat.app import build_habitat, create_app
+from habitat.app import build_habitat, create_app, seed_habitat
 from habitat.cli import serving
 from habitat.config import Settings
 from habitat.inhabitants import Supervisor
@@ -40,7 +40,7 @@ def offline_settings(tmp_path: Path, **overrides) -> Settings:
 async def live_habitat(settings: Settings, *, profile: str = "researcher"):
     """Yields (habitat, supervisor). The supervisor loop is NOT running: tests drive it with step()/drain()."""
     habitat: Habitat = build_habitat(settings, mode="offline-demo")
-    seed_world(settings.home, habitat.memory, profile=profile)
+    seed_habitat(habitat, profile=profile)
     supervisor = Supervisor(habitat, runtimes=settings.runtimes)
     app = create_app(habitat, supervisor=None)
     async with serving(app, settings):

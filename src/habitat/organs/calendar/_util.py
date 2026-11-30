@@ -98,15 +98,11 @@ def make_receipt(
 def enforce_in_execute(ctx: CapabilityContext, decision: PolicyDecision | None) -> PolicyDecision | None:
     """Defence in depth: which rule denials ``execute`` itself refuses.
 
-    Denials the owner cannot approve are always refused. A denial marked ``needs_owner`` can be lifted by an
-    owner approval, which only the policy layer knows about; the current ``CapabilityContext`` does not carry
-    it. If a future context exposes ``approved`` we enforce those too; until then we rely on policy for them.
+    Denials the owner cannot approve are always refused. A denial marked ``needs_owner`` is refused unless the
+    habitat is carrying out a request the owner explicitly approved (``ctx.owner_approved``).
     """
     if decision is None or decision.allow:
         return None
-    if not decision.needs_owner:
-        return decision
-    approved = getattr(ctx, "approved", None)
-    if approved is False:
-        return decision
-    return None
+    if decision.needs_owner and getattr(ctx, "owner_approved", False):
+        return None
+    return decision

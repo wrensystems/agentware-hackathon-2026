@@ -145,6 +145,8 @@ class HomeSet:
     async def execute(self, ctx: CapabilityContext, args: dict[str, Any]) -> CapabilityResult:
         started = utcnow()
         denial = self.rule(ctx.mission, args)  # defence in depth: governance has already checked
+        if denial is not None and denial.needs_owner and getattr(ctx, "owner_approved", False):
+            denial = None                      # the owner explicitly approved this exact request
         if denial:
             return _fail(ctx, self.name, args, started, denial.reason, {"rule": denial.rule})
         try:
