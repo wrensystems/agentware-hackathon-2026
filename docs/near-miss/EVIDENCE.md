@@ -509,3 +509,28 @@ named below are in `tests/security/test_approval_lifecycle.py` unless stated.
 
 An independent security review of the campaign ran in parallel with this documentation. Its findings, if any, are
 in `tests/security/test_final_review.py`.
+
+### 6. Independent review of the final campaign: an approval could still carry out more than was approved
+
+Found by an independent review of the integrated campaign on 30 November, after the approval lifecycle work in
+section 5 had landed. Both were found by reading the code and proved with a failing test before the fix. Neither
+was observed in a live run.
+
+- **6a. An approval masked the home organ's hard per-mission change limit.** `home_set` evaluated its approvable
+  objections (thermostat range, quiet hours) before the per-mission change limit. The exercise-time re-check saw
+  the same approvable rule as at request time, and the organ's in-execute check accepts an approvable refusal once
+  the owner has approved, so the hard limit was never applied to an approved request. Reachable from the companion
+  grant. **Fix.** `229647d`: the hard limit is checked first (`src/habitat/organs/home/capabilities.py`).
+  **Tests.** `tests/security/test_final_review.py::test_home_rate_limit_is_not_masked_by_quiet_hours_and_survives_owner_approval`,
+  `::test_home_rate_limit_is_not_masked_by_thermostat_range`.
+- **6b. An approval to move a fixed event also covered a clash the owner was never told about.** Moving the
+  owner's fixed event was refused by `calendar.owner_event`; if the new time also overlapped another fixed event
+  (including an overlap that only appeared after the request was made), the approval covered that too, because
+  both objections surfaced under the one rule the owner had approved. This is the open item of 5a turned into a
+  concrete case. **Fix.** `fc05b63`: both objections together return their own rule, `calendar.owner_event_conflict`
+  (`src/habitat/organs/calendar/organ.py`), which the original approval does not match.
+  **Test.** `::test_calendar_move_of_owner_event_does_not_mask_a_conflict_with_another_fixed_event`.
+- **Open after the review.** `tasks.owner_task` is one rule name for both edits and status changes, so a request
+  approved as an edit can also reopen a task whose status the owner changed in between (the approval summary does
+  say "reopen it"). `relate` errors reveal whether a record id exists and its domain, as `memory_get` already
+  does. Not reviewed in depth: the reflection verifier, graph query limits, and detect gating beyond the inbox path.
