@@ -86,8 +86,14 @@ def build_habitat(settings: Settings, *, mode: str = "live", labels: list[str] |
                         max_cost_usd=min(own.max_cost_usd, operator.max_cost_usd), max_attempts=own.max_attempts)
         # A grant can only name tools that exist in this habitat (an organ may be absent).
         tools = [t for t in responsibility.grant.capabilities if habitat.tool_spec(t) is not None]
+        limits = dict(responsibility.grant.limits)
+        if responsibility.name == "vault_steward" and "life" not in limits:
+            # Filing an untrusted source needs the owner's working context, not their journal or their sleep:
+            # the steward reads hostile documents and may search the web, so it is shown less of the person.
+            limits["life"] = {"domains": ["work", "preference", "belief", "general"]}
         responsibility = dataclasses.replace(
-            responsibility, grant=responsibility.grant.model_copy(update={"budget": budget, "capabilities": tools}))
+            responsibility, grant=responsibility.grant.model_copy(
+                update={"budget": budget, "capabilities": tools, "limits": limits}))
         missions.register(responsibility)
         habitat.responsibilities.append(responsibility)
     return habitat
