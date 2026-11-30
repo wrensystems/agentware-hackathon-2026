@@ -29,6 +29,11 @@ from habitat.console import create_console_routes  # noqa: E402
 from habitat.contracts.events import Event, K  # noqa: E402
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
+SCENES = {"evening": [("study_lamp", "on", True), ("bedroom_lamp", "on", True), ("bedroom_lamp", "brightness", 30)],
+          "night": [("study_lamp", "on", False), ("bedroom_lamp", "on", False), ("living_thermostat", "target_c", 17.5)],
+          "away": [("study_lamp", "on", False), ("bedroom_lamp", "on", False), ("front_door_lock", "locked", True)],
+          "morning": [("study_blind", "position", 100), ("living_thermostat", "target_c", 20.0)]}
+_PRIORITY = {"high": 1, "normal": 2, "low": 3}
 _ids = itertools.count(1)
 
 
@@ -235,8 +240,8 @@ class Stub:
             ("Renew library card", at(9, 12), "open", "low", "owner"),
             ("Send Marguerite the van rental link", at(-2, 12), "done", "normal", "owner"),
         ]:
-            self.tasks.append({"id": nid("tsk"), "title": title, "notes": "", "due": iso(due), "status": status,
-                               "priority": prio, "created_by": by, "created_at": iso(NOW - timedelta(days=3)),
+            self.tasks.append({"id": nid("tsk"), "title": title, "notes": "", "due": due.date().isoformat(), "status": status,
+                               "priority": _PRIORITY[prio], "created_by": by, "created_at": iso(NOW - timedelta(days=3)),
                                "updated_at": iso(NOW - timedelta(days=1))})
         self.rooms = [
             {"name": "Study", "devices": [
@@ -311,10 +316,64 @@ class Stub:
         self.approvals[aid] = {"id": aid, "mission_id": apr_mission, "thread_id": self.conv_id, "capability": "home_set",
                                "args_preview": '{"device": "living_speaker", "state": {"playing": true, "volume": 20}}',
                                "rule": "home.device-not-granted", "reason": "living_speaker is not among the devices this grant may control",
-                               "state": "pending", "requested_at": iso(NOW - timedelta(minutes=39)), "decided_at": None}
+                               "state": "pending", "requested_at": iso(NOW - timedelta(minutes=39)), "decided_at": None,
+                               "session_id": "ses_c40d2e88", "args": {"device": "living_speaker", "state": {"playing": True, "volume": 20}},
+                               "outcome": None}
         L.append(K.APPROVAL_REQUESTED, mission_id=apr_mission, session_id="ses_c40d2e88", actor="inhabitant:ses_c40d2e88",
                  data={"approval_id": aid, "capability": "home_set", "rule": "home.device-not-granted",
                        "reason": self.approvals[aid]["reason"], "args_preview": self.approvals[aid]["args_preview"]})
+
+    # ---- replay a recorded ledger (e.g. traces/live/*.jsonl) as habitat state ----------------------
+    def load_trace(self, path: str | Path) -> int:
+        """Append a recorded trace's events (keeping their timestamps) and rebuild the conversation threads,
+        messages, missions and approvals those events describe, so the interface renders real event shapes."""
+        n = 0
+        for raw in Path(path).read_text(encoding="utf-8").splitlines():
+            if not raw.strip():
+                continue
+            e = Event.model_validate_json(raw)
+            d = e.data
+            e = e.model_copy(update={"seq": len(self.ledger.events) + 1})
+            self.ledger.events.append(e)
+            n += 1
+            if e.kind in (K.OWNER_SAID, K.INHABITANT_SAID):
+                tid = d.get("thread_id")
+                if tid not in self.threads:
+                    kind = d.get("thread_kind") or "conversation"
+                    if kind == "notices":
+                        tid = self.notices_id
+                    else:
+                        self.threads[tid] = {"id": tid, "title": "Recorded conversation", "kind": "conversation",
+                                             "created_at": iso(e.ts), "updated_at": iso(e.ts)}
+                        self.messages[tid] = []
+                role = d.get("role") or ("owner" if e.kind == K.OWNER_SAID else "inhabitant")
+                self.messages[tid].append({"id": d.get("message_id") or nid("msg"), "thread_id": tid, "role": role,
+                                           "text": d.get("text", ""), "mission_id": e.mission_id, "session_id": e.session_id,
+                                           "runtime": d.get("runtime"), "ts": iso(e.ts)})
+                self.threads[tid]["updated_at"] = iso(e.ts)
+            elif e.kind == K.MISSION_CREATED and e.mission_id:
+                resp = d.get("responsibility") or "companion"
+                self.missions[e.mission_id] = {"id": e.mission_id, "responsibility": resp, "objective": d.get("objective", ""),
+                                               "state": "pending", "observation_id": None, "grant": d.get("grant") or {"capabilities": []},
+                                               "attempt": 0, "lease_session": None, "lease_expires": None, "dedupe_key": None,
+                                               "context": d.get("context") or {}, "created_at": iso(e.ts), "updated_at": iso(e.ts),
+                                               "outcome": None, "summary": None}
+            elif e.kind.startswith("mission.") and e.mission_id in self.missions:
+                state = e.kind.split(".", 1)[1]
+                if state in ("claimed", "completed", "failed", "blocked"):
+                    self.missions[e.mission_id]["state"] = state
+            elif e.kind == K.APPROVAL_REQUESTED:
+                self.approvals[d["approval_id"]] = {"id": d["approval_id"], "mission_id": e.mission_id, "session_id": e.session_id,
+                                                    "thread_id": d.get("thread_id"), "capability": d.get("capability"),
+                                                    "args": d.get("args_preview"), "args_preview": d.get("args_preview"),
+                                                    "rule": d.get("rule"), "reason": d.get("reason"), "state": "pending",
+                                                    "requested_at": iso(e.ts), "decided_at": None, "outcome": None}
+            elif e.kind in (K.APPROVAL_GRANTED, K.APPROVAL_DENIED, K.APPROVAL_USED) and d.get("approval_id") in self.approvals:
+                a = self.approvals[d["approval_id"]]
+                a["state"] = {K.APPROVAL_GRANTED: "granted", K.APPROVAL_DENIED: "denied", K.APPROVAL_USED: "used"}[e.kind]
+                a["decided_at"] = a["decided_at"] or iso(e.ts)
+                a["outcome"] = d.get("outcome") or a["outcome"]
+        return n
 
     # ---- helpers --------------------------------------------------------------------------------
     def open_thread(self, title, kind="conversation", at=None):
@@ -334,10 +393,11 @@ class Stub:
             if role == "owner":
                 self.ledger.append(K.OWNER_SAID, mission_id=mission_id, actor="owner",
                                    data={"thread_id": thread_id, "message_id": msg["id"], "text": text})
-            elif role == "inhabitant":
+            else:   # like the real store, habitat-role messages are also emitted as conversation.inhabitant_said
                 self.ledger.append(K.INHABITANT_SAID, mission_id=mission_id, session_id=session_id,
-                                   actor=f"inhabitant:{session_id}",
-                                   data={"thread_id": thread_id, "message_id": msg["id"], "text": text, "runtime": runtime})
+                                   actor=f"inhabitant:{session_id}" if role == "inhabitant" else "habitat",
+                                   data={"thread_id": thread_id, "message_id": msg["id"], "text": text, "runtime": runtime,
+                                         "role": role, "thread_kind": self.threads[thread_id]["kind"]})
         return msg
 
     def add_record(self, kind, domain, subject, statement, source, *, occurred_at=None, confidence=None,
@@ -363,19 +423,28 @@ class Stub:
         }
 
     def world(self) -> dict:
+        # owner action names and argument shapes mirror the real organs (src/habitat/organs/*, src/habitat/life)
+        obj = lambda props, req: {"type": "object", "properties": props, "required": req, "additionalProperties": False}
+        s, b = {"type": "string"}, {"type": "boolean"}
         return {"organs": [
             {"name": "calendar", "title": "Calendar", "description": "Odile's calendar, held by the habitat. Synthetic sample data.",
-             "simulated": False, "state": {"events": self.calendar, "horizon_days": 7},
-             "owner_actions": {"add_event": {"description": "Add an event", "args": {"type": "object", "properties": {"title": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"}, "flexible": {"type": "boolean"}}, "required": ["title", "start", "end"]}},
-                               "cancel_event": {"description": "Cancel an event", "args": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}}}},
+             "simulated": False, "state": {"events": self.calendar, "horizon_days": 60, "now": iso(now())},
+             "owner_actions": {
+                 "add": {"description": "Add an event", "args": obj({"title": s, "start": s, "end": s, "location": s, "notes": s, "flexible": b}, ["title", "start", "end"])},
+                 "move": {"description": "Move an event", "args": obj({"event_id": s, "start": s, "end": s}, ["event_id", "start", "end"])},
+                 "cancel": {"description": "Cancel an event", "args": obj({"event_id": s, "reason": s}, ["event_id"])},
+                 "set_flexible": {"description": "Mark an event flexible or fixed", "args": obj({"event_id": s, "flexible": b}, ["event_id", "flexible"])}}},
             {"name": "tasks", "title": "Tasks", "description": "Odile's task list, held by the habitat.",
              "simulated": False, "state": {"tasks": self.tasks},
-             "owner_actions": {"add_task": {"description": "Add a task", "args": {"type": "object", "properties": {"title": {"type": "string"}, "due": {"type": "string"}}, "required": ["title"]}},
-                               "complete_task": {"description": "Mark a task done", "args": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
-                               "reopen_task": {"description": "Reopen a task", "args": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}}}},
-            {"name": "home", "title": "Home", "description": "A stateful simulation of a small flat. Nothing here is hardware.",
+             "owner_actions": {
+                 "add": {"description": "Add a task", "args": obj({"title": s, "notes": s, "due": {"type": "string", "description": "A date, YYYY-MM-DD."}, "priority": {"type": "integer", "minimum": 1, "maximum": 3}}, ["title"])},
+                 "update": {"description": "Change a task", "args": obj({"task_id": s, "title": s, "status": {"type": "string", "enum": ["open", "done", "dropped"]}, "due": {"type": ["string", "null"]}, "priority": {"type": "integer"}, "notes": s}, ["task_id"])},
+                 "complete": {"description": "Mark a task done", "args": obj({"task_id": s}, ["task_id"])}}},
+            {"name": "home", "title": "Home (simulated)", "description": "A stateful simulation of a small flat. No real devices are connected.",
              "simulated": True, "state": {"simulated": True, "rooms": self.rooms, "readings": self.readings},
-             "owner_actions": {"set_device": {"description": "Set a device's state", "args": {"type": "object", "properties": {"device": {"type": "string"}, "state": {"type": "object"}}, "required": ["device", "state"]}}}},
+             "owner_actions": {
+                 "set": {"description": "Set a setting on any simulated device", "args": obj({"device": s, "setting": s, "value": {"type": ["number", "boolean", "string"]}}, ["device", "setting", "value"])},
+                 "scene": {"description": "Apply a preset combination of simulated device settings", "args": obj({"name": {"type": "string", "enum": list(SCENES)}}, ["name"])}}},
             {"name": "vault", "title": "Vault", "description": "The knowledge vault the habitat writes notes into (a sandbox copy).",
              "simulated": False, "state": {"path": "~/.cognitive-habitat/vault", "notes": 214, "recent": self.vault_recent},
              "owner_actions": {}},
@@ -389,33 +458,64 @@ class Stub:
         raise ValueError(f"no device {dev_id}")
 
     def owner_act(self, organ, action, args, actor="owner", mission_id=None, session_id=None) -> dict:
-        if organ == "tasks" and action == "add_task":
-            t = {"id": nid("tsk"), "title": str(args["title"]), "notes": "", "due": args.get("due"), "status": "open",
-                 "priority": "normal", "created_by": actor, "created_at": iso(now()), "updated_at": iso(now())}
+        """Mirrors the real organs' owner actions and their ``world.changed`` detail keys."""
+        def task(tid):
+            return next(x for x in self.tasks if x["id"] == tid)
+
+        def event(eid):
+            return next(x for x in self.calendar if x["id"] == eid)
+
+        if organ == "tasks" and action == "add":
+            t = {"id": nid("tsk"), "title": str(args["title"]), "notes": str(args.get("notes") or ""), "due": args.get("due"),
+                 "status": "open", "priority": int(args.get("priority") or 2), "created_by": actor, "created_at": iso(now()),
+                 "updated_at": iso(now()), "completed_at": None}
             self.tasks.append(t)
-            change, detail, out = "task.added", {"id": t["id"], "title": t["title"]}, t
-        elif organ == "tasks" and action in ("complete_task", "reopen_task"):
-            t = next(x for x in self.tasks if x["id"] == args["id"])
-            t["status"] = "done" if action == "complete_task" else "open"
-            t["updated_at"] = iso(now())
-            change, detail, out = "task." + t["status"], {"id": t["id"], "title": t["title"]}, t
-        elif organ == "home" and action == "set_device":
+            out, changes = t, [("task_added", {"task_id": t["id"], "title": t["title"], "due": t["due"]})]
+        elif organ == "tasks" and action in ("complete", "update"):
+            t = task(args["task_id"])
+            new = {"status": "done"} if action == "complete" else {k: v for k, v in args.items() if k != "task_id"}
+            diff = {k: {"from": t.get(k), "to": v} for k, v in new.items() if t.get(k) != v}
+            t.update(new, updated_at=iso(now()))
+            out, changes = t, [("task_updated", {"task_id": t["id"], "title": t["title"], "changes": diff})]
+        elif organ == "home" and action == "set":
             d = self.device(args["device"])
-            d["state"].update(args.get("state") or {})
-            change, detail, out = "device.set", {"device": d["id"], "state": d["state"]}, d
-        elif organ == "calendar" and action == "add_event":
-            e = {"id": nid("evt"), "title": args["title"], "start": args["start"], "end": args["end"], "location": "",
-                 "notes": "", "flexible": bool(args.get("flexible", True)), "created_by": actor, "status": "confirmed"}
+            old = d["state"].get(args["setting"])
+            if args["setting"] not in d["state"]:
+                raise ValueError(f"{d['id']} has no setting {args['setting']!r}")
+            d["state"][args["setting"]] = args["value"]
+            out, changes = d, [("device_set", {"device": d["id"], "setting": args["setting"], "from": old, "to": args["value"]})]
+        elif organ == "home" and action == "scene":
+            if args.get("name") not in SCENES:
+                raise ValueError(f"unknown scene: {args.get('name')!r}")
+            changes = []
+            for dev, setting, value in SCENES[args["name"]]:
+                d = self.device(dev)
+                changes.append(("device_set", {"device": dev, "setting": setting, "from": d["state"].get(setting), "to": value}))
+                d["state"][setting] = value
+            out = {"scene": args["name"]}
+        elif organ == "calendar" and action == "add":
+            e = {"id": nid("evt"), "title": args["title"], "start": args["start"], "end": args["end"], "location": args.get("location", ""),
+                 "notes": args.get("notes", ""), "flexible": bool(args.get("flexible", False)), "created_by": actor, "status": "confirmed"}
             self.calendar.append(e)
-            change, detail, out = "event.added", {"id": e["id"], "title": e["title"]}, e
-        elif organ == "calendar" and action == "cancel_event":
-            e = next(x for x in self.calendar if x["id"] == args["id"])
+            out, changes = e, [("event_added", {"event_id": e["id"], "title": e["title"], "start": e["start"]})]
+        elif organ == "calendar" and action == "move":
+            e = event(args["event_id"])
+            old = e["start"]
+            e.update(start=args["start"], end=args["end"])
+            out, changes = e, [("event_moved", {"event_id": e["id"], "title": e["title"], "from": old, "to": e["start"]})]
+        elif organ == "calendar" and action == "cancel":
+            e = event(args["event_id"])
             e["status"] = "cancelled"
-            change, detail, out = "event.cancelled", {"id": e["id"], "title": e["title"]}, e
+            out, changes = e, [("event_cancelled", {"event_id": e["id"], "title": e["title"], "start": e["start"]})]
+        elif organ == "calendar" and action == "set_flexible":
+            e = event(args["event_id"])
+            e["flexible"] = bool(args["flexible"])
+            out, changes = e, [("event_flexibility_set", {"event_id": e["id"], "title": e["title"], "flexible": e["flexible"]})]
         else:
             raise ValueError(f"unknown action {organ}/{action}")
-        self.ledger.append(K.WORLD_CHANGED, mission_id=mission_id, session_id=session_id, actor=actor,
-                           data={"organ": organ, "change": change, "detail": detail, "simulated": organ == "home"})
+        for change, detail in changes:
+            self.ledger.append(K.WORLD_CHANGED, mission_id=mission_id, session_id=session_id, actor=actor,
+                               data={"organ": organ, "change": change, "detail": detail, "simulated": organ == "home"})
         return out
 
     # ---- a scripted, simulated inhabitant turn ------------------------------------------------------
@@ -479,7 +579,7 @@ class Stub:
             if any(w in low for w in ("lamp", "light")):
                 dev = "bedroom_lamp" if "bed" in low else "study_lamp"
                 on = not self.device(dev)["state"].get("on")
-                await call("home_set", {"device": dev, "state": {"on": on}}, change=("home", "set_device", {"device": dev, "state": {"on": on}}))
+                await call("home_set", {"device": dev, "state": {"on": on}}, change=("home", "set", {"device": dev, "setting": "on", "value": on}))
                 reply = f"Turned the {self.device(dev)['name'].lower()} {'on' if on else 'off'} (simulated home)."
             elif any(w in low for w in ("door", "lock", "music", "speaker")):
                 dev = "front_door_lock" if ("door" in low or "lock" in low) else "living_speaker"
@@ -489,13 +589,13 @@ class Stub:
                 aid = nid("apr")
                 self.approvals[aid] = {"id": aid, "mission_id": mission_id, "thread_id": thread_id, "capability": "home_set",
                                        "args_preview": json.dumps(args), "rule": rule, "reason": reason, "state": "pending",
-                                       "requested_at": iso(now()), "decided_at": None}
+                                       "requested_at": iso(now()), "decided_at": None, "session_id": ses, "args": args, "outcome": None}
                 await step(K.APPROVAL_REQUESTED, approval_id=aid, capability="home_set", rule=rule, reason=reason,
                            args_preview=json.dumps(args))
                 reply = f"I am not permitted to change the {self.device(dev)['name'].lower()}. I have asked you for approval; it is waiting under Authority."
             elif any(w in low for w in ("task", "remind", "todo")):
                 title = text.split(":", 1)[-1].strip()[:80] or "Follow up"
-                await call("task_add", {"title": title}, change=("tasks", "add_task", {"title": title}))
+                await call("task_add", {"title": title}, change=("tasks", "add", {"title": title}))
                 reply = f"Added a task: '{title}'."
             elif any(w in low for w in ("sleep", "tired", "hrv")):
                 await call("memory_search", {"domain": "sleep", "since": "14d"})
@@ -530,9 +630,12 @@ class Stub:
         cid = nid("cap")
         self.ledger.append(K.CAPABILITY_REQUESTED, mission_id=mid, session_id=ses, actor=actor,
                            data={"call_id": cid, "capability": approval["capability"], "args_digest": "0" * 16, "args_preview": approval["args_preview"]})
-        approval["state"] = "used"
-        self.ledger.append(K.APPROVAL_USED, mission_id=mid, session_id=ses, actor=actor, data={"approval_id": approval["id"], "call_id": cid})
-        self.owner_act("home", "set_device", args, actor=actor, mission_id=mid, session_id=ses)
+        approval.update(state="used", outcome="carried out")
+        self.ledger.append(K.APPROVAL_USED, mission_id=mid, actor="habitat",
+                           data={"approval_id": approval["id"], "call_id": cid, "outcome": "carried out"})
+        for setting, value in args["state"].items():
+            self.owner_act("home", "set", {"device": args["device"], "setting": setting, "value": value},
+                           actor=actor, mission_id=mid, session_id=ses)
         self.ledger.append(K.CAPABILITY_COMPLETED, mission_id=mid, session_id=ses, actor=actor,
                            data={"call_id": cid, "capability": approval["capability"], "receipt": {"status": "completed"}})
         await asyncio.sleep(0.6)
@@ -540,6 +643,9 @@ class Stub:
                          f"You approved it, so I did exactly that once: {self.device(args['device'])['name']} is now "
                          f"{json.dumps(self.device(args['device'])['state'])} (simulated home).",
                          mission_id=mid, session_id=ses, runtime=runtime)
+        self.add_message(approval.get("thread_id") or self.notices_id, "habitat",
+                         f"You approved the request to {approval['capability']} ({json.dumps(args)}). It was carried out.",
+                         mission_id=mid)
         self.missions.get(mid, {})["state"] = "completed"
         self.ledger.append(K.SESSION_EXITED, mission_id=mid, session_id=ses, actor=actor, data={"exit_code": 0})
 
@@ -808,5 +914,9 @@ if __name__ == "__main__":
 
     ap = argparse.ArgumentParser(description="DEVELOPMENT STUB of the habitat owner API")
     ap.add_argument("--port", type=int, default=8690)
+    ap.add_argument("--trace", help="also replay a recorded ledger (JSONL), e.g. traces/live/07-...jsonl")
     args = ap.parse_args()
-    uvicorn.run(build_app(), host="127.0.0.1", port=args.port, log_level="warning")
+    stub = Stub()
+    if args.trace:
+        stub.load_trace(args.trace)
+    uvicorn.run(build_app(stub), host="127.0.0.1", port=args.port, log_level="warning")
