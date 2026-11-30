@@ -9,6 +9,11 @@ agent runtimes (its "inhabitants") are summoned to do work in it and leave. In t
 fictional and all of that data is synthetic. The home is a labelled simulation. The project is continuing: the
 Agentware 2026 submission is one milestone of it, not its boundary.
 
+**See it without installing anything:** <https://cognitive-habitat.vercel.app> is a public, static showcase of the
+application: the real interface over a recorded habitat (genuine model-backed missions, conversations and a kill
+switch stop, plus about 90 days of synthetic history for a fictional person). No model is connected there and
+changes are simulated in the browser; its source and data provenance are on the `production/showcase` branch.
+
 ## The inhabitants can change. The habitat persists.
 
 The work is never done by a long-lived agent. When there is something to do (the owner says something, a source
