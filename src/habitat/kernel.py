@@ -532,6 +532,8 @@ class Habitat:
                     "note": "You are one of possibly several runtimes that inhabit this habitat in turn. You have no "
                             "memory of your own; what the habitat holds is all there is, and it is enough."},
             "now": now.isoformat(timespec="minutes"), "today": now.date().isoformat(), "weekday": now.strftime("%A"),
+            "timezone": now.strftime("%Z") or now.strftime("%z"),
+            "time_note": "Local time where the owner is. Use it for anything about days, mornings or evenings.",
             "owner": self.owner,
             "mission": {"id": mission.id, "responsibility": mission.responsibility, "objective": mission.objective,
                         "why": {k: v for k, v in mission.context.items() if k not in ("query_text",)}},
@@ -549,9 +551,13 @@ class Habitat:
             "owner_context": [
                 {"id": r.id, "kind": r.kind, "domain": getattr(r, "domain", "general"),
                  "occurred_at": r.occurred_at.isoformat() if getattr(r, "occurred_at", None) else None,
-                 "subject": r.subject, "statement": r.statement, "source": r.source, "confidence": r.confidence}
+                 "subject": r.subject, "statement": r.statement, "source": r.source, "confidence": r.confidence,
+                 "status": r.status}
                 for r in records
             ],
+            "waiting_on_owner": [] if self.approvals is None else [
+                {"approval": a["id"], "capability": a["capability"], "asked": a["args_preview"], "why_refused": a["reason"]}
+                for a in self.approvals.list(state="pending", limit=10)],
             "conversation": self._conversation_view(mission),
             "source": None if obs is None else {
                 "observation_id": obs.id, "source_name": obs.source_name, "media_type": obs.media_type,
@@ -573,6 +579,9 @@ class Habitat:
         recent = self.conversations.messages(thread_id, limit=limit)
         return {
             "thread_id": thread_id,
+            "owner_message_id": mission.context.get("message_id"),
+            "evidence_note": "To cite what the owner just said (for example in `remember`), use owner_message_id as "
+                             "the evidence reference.",
             "recent": [{"role": m.role, "text": m.text, "ts": m.ts.isoformat(timespec="seconds"), "runtime": m.runtime}
                        for m in recent],
             "note": "Oldest first. The last 'owner' message is the one to answer. 'inhabitant' messages were said by "

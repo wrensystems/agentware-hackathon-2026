@@ -22,7 +22,7 @@ def test_build_grant_is_exactly_as_specified():
     assert isinstance(r, Responsibility)
     assert r.name == companion.NAME == "companion"
     assert r.grant.capabilities == [
-        "orient", "say", "conversation_history", "remember", "flag", "checkpoint", "report",
+        "orient", "say", "conversation_history", "remember", "flag", "report",
         "memory_search", "memory_get", "life_timeline",
         "calendar_list", "calendar_add", "calendar_move", "calendar_cancel",
         "task_list", "task_add", "task_update", "home_state", "home_set",
@@ -34,6 +34,7 @@ def test_build_grant_is_exactly_as_specified():
                              "living_lamp", "thermostat"], "thermostat_range": [17, 22], "max_changes": 8},
         "calendar": {"horizon_days": 60, "max_adds": 4},
         "tasks": {"max_adds": 6},
+            "inference": {"reasoning_effort": "low"},
     }
     b = r.grant.budget
     assert (b.max_turns, b.max_seconds, b.max_cost_usd, b.max_attempts) == (24, 240, 0.40, 2)

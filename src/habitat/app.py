@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+from datetime import datetime
 from typing import Any, Callable
 
 from starlette.applications import Starlette
@@ -102,7 +103,9 @@ def _organs(db: Database, ledger: Any, memory: Any) -> list[Any]:
         organs.append(create_life(db, ledger, memory))
     except ImportError:                                           # the life organ is optional
         pass
-    organs += [create_calendar(db, ledger), create_tasks(db, ledger), create_home(db, ledger)]
+    local_now = lambda: datetime.now().astimezone()              # noqa: E731 - the owner's local clock
+    organs += [create_calendar(db, ledger, now=local_now), create_tasks(db, ledger, now=local_now),
+               create_home(db, ledger, now=local_now)]
     return organs
 
 

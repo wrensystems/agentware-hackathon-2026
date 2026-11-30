@@ -36,7 +36,7 @@ _HOST_PASSTHROUGH = ("SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT"
                      "LANG", "LC_ALL", "SSL_CERT_FILE", "SSL_CERT_DIR")
 
 
-def inhabitant_env(habitat: Habitat, *, token: str, model: str) -> dict[str, str]:
+def inhabitant_env(habitat: Habitat, *, token: str, model: str, effort: str | None = None) -> dict[str, str]:
     """The complete environment of an inhabitant process: an allow-list, never a copy of ours."""
     s = habitat.settings
     env = {k: os.environ[k] for k in _HOST_PASSTHROUGH if k in os.environ}
@@ -51,7 +51,7 @@ def inhabitant_env(habitat: Habitat, *, token: str, model: str) -> dict[str, str
         ENV_INFERENCE_URL: f"{s.base_url}/v1",
         ENV_SESSION_TOKEN: token,
         ENV_MODEL: model,
-        ENV_REASONING_EFFORT: s.reasoning_effort,
+        ENV_REASONING_EFFORT: effort or s.reasoning_effort,
         ENV_MAX_TURNS: str(s.max_turns),
     })
     return env
@@ -134,7 +134,9 @@ class Supervisor:
         workdir = tempfile.mkdtemp(prefix="inhabitant-")          # empty; the runtime has nothing to find there
         proc = await asyncio.create_subprocess_exec(
             self.python, "-m", RUNTIMES[runtime],
-            env=inhabitant_env(h, token=token, model=model), cwd=workdir,
+            env=inhabitant_env(h, token=token, model=model,
+                               effort=(mission.grant.limits.get("inference") or {}).get("reasoning_effort")),
+            cwd=workdir,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         )
         self._procs[session.id] = proc
