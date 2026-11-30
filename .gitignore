@@ -37,3 +37,7 @@ Thumbs.db
 # --- local browser-check artefacts ---
 .playwright-mcp/
 /*.png
+
+# --- local review packages (screenshots, recordings, notes for reviewers) ---
+review-package/
+review-package*.zip
