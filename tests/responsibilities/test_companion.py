@@ -22,7 +22,7 @@ def test_build_grant_is_exactly_as_specified():
     assert isinstance(r, Responsibility)
     assert r.name == companion.NAME == "companion"
     assert r.grant.capabilities == [
-        "orient", "say", "conversation_history", "remember", "flag", "report",
+        "orient", "say", "conversation_history", "remember", "relate", "flag", "report",
         "memory_search", "memory_get", "life_timeline",
         "calendar_list", "calendar_add", "calendar_move", "calendar_cancel",
         "task_list", "task_add", "task_update", "home_state", "home_set",

@@ -64,6 +64,13 @@ async def _generic(call, orient: dict) -> int:
     if "home_set" in tools and re.search(r"(dim|lamp|light)", asked.lower()):
         res, err = await call("home_set", device="study_lamp", setting="brightness", value=30)
         found.append("set the (simulated) study lamp to 30%" if res is not None else f"could not change the lamp ({err})")
+    if (orient.get("mission") or {}).get("responsibility") == "reflection":
+        # Proposing a connection between records needs judgement a stand-in does not have: it reads, says
+        # nothing, records nothing and reports that honestly.
+        await call("report", outcome="done", summary=f"{LABEL}. Read {len(found)} sources; recorded no connection "
+                   "and said nothing: nothing worth raising can be judged by a scripted stand-in.")
+        print("inhabitant[scripted]: finished (reflection, nothing raised)")
+        return 0
     text = (f"{LABEL}. I am a scripted stand-in with no model, so I cannot understand or answer you; I can only show "
             f"that the habitat's machinery works. Through the tools this mission was granted I looked at: "
             + "; ".join(found) + ". A real inhabitant would reason about these and reply properly.") if found else            f"{LABEL}. This mission granted no tools I know how to exercise."

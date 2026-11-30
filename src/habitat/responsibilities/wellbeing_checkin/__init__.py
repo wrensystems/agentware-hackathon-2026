@@ -19,7 +19,7 @@ DESCRIPTION = (
 )
 
 CAPABILITIES: tuple[str, ...] = (
-    "orient", "say", "remember", "memory_search", "memory_get", "life_timeline",
+    "orient", "say", "remember", "relate", "memory_search", "memory_get", "life_timeline",
     "calendar_list", "calendar_add", "task_list", "task_add", "home_state", "home_set",
     "checkpoint", "report",
 )
