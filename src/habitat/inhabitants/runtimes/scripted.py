@@ -126,7 +126,7 @@ async def main() -> int:
             f"text below is copied structure, not analysis.",
             "",
             "## Key details",
-            *[f"- {ln[:200]}" for ln in lines[1:5]] or ["- (no visible text)"],
+            *([f"- {ln[:200]}" for ln in lines[1:5]] or ["- (no visible text)"]),
             "",
             "## What this changes for you",
             *(changes or ["None of the owner's context applies as far as a scripted inhabitant can tell."]),
