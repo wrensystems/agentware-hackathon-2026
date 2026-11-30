@@ -73,8 +73,8 @@ database. Policy rules are in `src/habitat/governance/policy.py`; every tool is 
 | `vault_search` | Keyword search over the vault's Markdown notes | No (reads) | Common checks; hidden paths skipped |
 | `vault_read` | Reads one note (up to 20,000 characters) | No (reads) | Path jail; `.git` unreadable; links not followed |
 | `vault_write_note` | Creates one new `.md` note and commits it | Yes | Path jail, write prefixes, create-only, protected text, 200 KB cap, idempotency |
-| `web_search` | Searches the web; result URLs become fetchable for this mission | Outbound query | `grant.web`, 300-character limit, protected text, credential shapes |
-| `web_fetch` | Fetches one page's readable text (about 12,000 characters) | Outbound request | URL provenance, http/https only, no credentials in URL, public addresses only, protected text |
+| `web_search` | Searches the web; result URLs become fetchable for this mission | Outbound query | `grant.web`, 300-character limit, protected text, credential shapes, no identifier-shaped tokens copied from the source, at most 8 per mission |
+| `web_fetch` | Fetches one page's readable text (about 12,000 characters) | Outbound request | URL provenance, http/https only, no credentials in URL, public addresses only, protected text, at most 12 per mission |
 | `task_raise` | Writes an open task file under `tasks/` for the owner and commits it | Yes | Protected text; path chosen by the habitat; idempotency |
 | `flag` | Records a suspected problem, pointing at evidence by id | No (ledger) | Protected text in arguments |
 | `remember` | Proposes one interpretation about the owner; stored as `proposed` | No (habitat DB) | Protected text in arguments |
@@ -141,7 +141,8 @@ model endpoint, and checks that each uses only its token, only the given endpoin
 a tool refusal to the model instead of crashing.
 
 **Replacement** here means: when an attempt ends without a verified result (the process exits, times out, is
-killed, or verification fails), the mission returns to `pending`, and the next attempt is a new process, with a new
+killed, or verification fails before any effect has landed), the mission returns to `pending`, and the next attempt
+is a new process, with a new
 session, chosen by rotating through the configured runtimes (`runtimes[attempt % len(runtimes)]`; the default live
 rotation is `openai-agents`, then `reference`). The new inhabitant starts with no memory of its own. It learns what
 happened from `orient`: effects already completed by earlier sessions (from receipts in the ledger) and the last
@@ -149,8 +150,16 @@ checkpoint's handover note, which is labelled as advice that grants nothing. A r
 arguments is reconciled by its idempotency key instead of being done twice
 (`tests/test_end_to_end.py::test_replacement_does_not_repeat_an_effect_that_already_landed`).
 
+If verification fails *after* an effect has landed (the note is committed and notes are create-only), another
+attempt could not repair it, so the mission is blocked for the owner instead of retried. `orient` also tells a
+successor which checks failed on the previous attempt.
+
 Replacement is across runtimes, not across model providers: both model-backed runtimes use the same gateway and the
 same model.
+
+Observed with the real model (`traces/live/03-kill-and-cross-runtime-replacement.jsonl`): `openai-agents` wrote the
+note and was killed mid-thought; `reference` resumed, read the existing note, wrote nothing new, flagged the
+quarantined segments again and reported; all eleven checks passed with one note in the vault.
 
 ## Deterministic versus model-driven
 
