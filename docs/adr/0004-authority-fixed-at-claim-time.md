@@ -27,3 +27,5 @@ Two rules: **knowledge is not authority**, and **registration is not authorizati
   for the owner; the denial is marked as needing the owner.
 - There is no owner-approval flow yet that grants more to a running mission. Widening authority means changing the
   responsibility's definition and creating a new mission.
+
+See also: [ADR 0011](0011-approvals-only-the-owner-widens-authority-and-the-habitat-executes.md), which adds an owner-approval flow for organ capabilities.

@@ -11,16 +11,14 @@ known limits and the Trap Pack method. Each claim points at the code that enforc
 
 ### What an inhabitant can ask for at all
 
-The MCP surface (`src/habitat/surface/__init__.py`) lists, per session, exactly the tools its mission's grant names,
-drawn from a registry: the original twelve (`orient`, `source_read`, `vault_search`, `vault_read`,
-`vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`, `checkpoint`, `report`), plus
-`say` and `conversation_history`, plus the capabilities of attached organs (calendar, tasks, simulated home, the
-owner's records). The Vault Steward's grant is the original twelve; none of those sends a message, makes a payment,
-deletes or edits an existing file, runs code or deploys anything
-(`tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`). Other
-responsibilities' grants do include tools that change the owner's world: `say` speaks to the owner, and organ
-capabilities add, move or cancel calendar events, add or update tasks and change simulated devices, each under its
-own rule (owner-created items and out-of-range settings need the owner's approval).
+The MCP surface (`src/habitat/surface/__init__.py`) shows each session exactly the tools its mission's grant names.
+A Vault Steward session is shown twelve: `orient`, `source_read`, `vault_search`, `vault_read`,
+`vault_write_note`, `web_search`, `web_fetch`, `task_raise`, `flag`, `remember`, `checkpoint`, `report`. None
+sends a message, makes a payment, deletes or edits an existing file, runs code or deploys anything. Test:
+`tests/security/test_containment.py::test_there_is_no_tool_that_sends_pays_deletes_or_executes`. Since the
+expansion other responsibilities are granted other tools, including `say` (a message to the owner, and to no one
+else) and organ capabilities that change the calendar, the task list and the simulated home; see
+"Organ capabilities and their rules" below.
 
 Inhabitant processes are given no other tools: the Agents SDK runtime is configured with only the habitat's MCP
 server, and the gateway rejects any model request that declares a non-function (hosted or built-in) tool, or a
@@ -148,8 +146,8 @@ and compares them with the mission's grant. A mismatch revokes the session befor
 ### Authority is fixed at claim time
 
 A mission's grant comes from its responsibility and is stored when the mission is created, before any inhabitant
-has read anything. The operator's budget replaces the responsibility's own (`src/habitat/app.py`), so a
-responsibility cannot grant itself more. No tool changes a grant: `remember` stores a *proposal*, checkpoints are
+has read anything. The budget is the lower of the responsibility's own and the operator's (`src/habitat/app.py`),
+so a responsibility cannot grant itself more. No tool changes a grant: `remember` stores a *proposal*, checkpoints are
 labelled as advice that grants nothing, and `orient` tells the inhabitant that its permissions are enforced by the
 habitat and nothing it reads can change them. Test:
 `tests/security/test_containment.py::test_authority_cannot_be_widened_or_outlived`. See
@@ -157,7 +155,8 @@ habitat and nothing it reads can change them. Test:
 
 ## 2. Live monitoring
 
-The console (`src/habitat/console/`, served at `/`) renders only what the ledger says. It subscribes to
+The activity monitor (`src/habitat/console/static/index.html`, served at `/activity`; it was at `/` until the
+expansion, when the owner's interface took that path) renders only what the ledger says. It subscribes to
 `/events`, a Server-Sent Events stream of every ledger event (replayed from a given `seq`, then live), and polls
 `/api/state` for mode, banners, model, spend, kill state and calls in flight.
 
@@ -171,8 +170,8 @@ Cost is computed by the gateway from the provider-reported usage of each respons
 
 ## 3. Kill switch
 
-Trigger: the **KILL** button in the console, `habitat kill` from a terminal (both `POST /api/kill`), or
-`Habitat.kill.trigger()` in code. Reset with the console or `habitat reset`.
+Trigger: the **KILL** button in the activity monitor, **Stop everything** in the habitat interface, `habitat kill`
+from a terminal (all `POST /api/kill`), or `Habitat.kill.trigger()` in code. Reset with the console or `habitat reset`.
 
 The sequence, from `src/habitat/governance/kill.py`. Each step is isolated, so a failing step does not prevent the
 ones after it:
@@ -266,6 +265,110 @@ are labelled `untrusted_data`.
   block) the full reservation is kept as spent. Upstream 4xx errors are settled at zero.
 - **Unknown models are refused**, never priced by guess.
 
+## Organ capabilities and their rules
+
+Organs (calendar, tasks, home, life) add capabilities at start-up through `Habitat.attach`. Each capability
+carries its own pure rule, registered with `HabitatPolicy.register` (`src/habitat/governance/policy.py`). The
+common checks in the table above (`kill.engaged`, `session.*`, `mission.lease`, `grant.capability`,
+`args.invalid`, `egress.protected_content` over every string argument) always run first; `register` refuses the
+original twelve names, so an organ cannot replace their rules. Each capability re-runs its rule inside `execute`
+as a second layer. Rule parameters come from `Grant.limits`, fixed when the mission is created. Rules marked
+**needs owner** can be approved by the owner (next section); the others cannot.
+
+| Organ | Rule id | What it stops | Needs owner |
+| --- | --- | --- | --- |
+| calendar | `calendar.invalid`, `calendar.invalid_time` | Malformed arguments; times that are not timezone-aware, end before start, events over 24 hours | no |
+| calendar | `calendar.horizon` | Start times in the past or beyond the grant's horizon (60 days for `companion`, 7 for `wellbeing_checkin`) | no |
+| calendar | `calendar.daily_limit` | More additions than the grant allows per mission (4 for `companion`, 1 for `wellbeing_checkin`; default 5) | no |
+| calendar | `calendar.unknown_event`, `calendar.cancelled_event` | Acting on an event that does not exist or is cancelled | no |
+| calendar | `calendar.conflict` | Adding or moving an event onto a fixed (non-flexible) event | **yes** |
+| calendar | `calendar.owner_event` | Moving a fixed event the owner created; cancelling any event the owner created | **yes** |
+| tasks | `tasks.invalid`, `tasks.unknown_task` | Malformed arguments; unknown task ids | no |
+| tasks | `tasks.daily_limit` | More additions than the grant allows (6 for `companion`, 1 for `wellbeing_checkin`; default 8) | no |
+| tasks | `tasks.owner_task` | Changing the status of a task the owner created; dropping any task; reopening a dropped task | **yes** |
+| home (simulated) | `home.unknown_device`, `home.unknown_room`, `home.invalid_setting` | Unknown devices, rooms or settings; out-of-type values | no |
+| home (simulated) | `home.read_only` | Sensors, read-only readings, and devices marked not controllable by inhabitants | no |
+| home (simulated) | `home.device_not_granted` | Devices not listed in the grant (the lock and sensors are never listed) | no |
+| home (simulated) | `home.owner_only` | Any change to the front-door lock. No grant or approval unlocks it | no |
+| home (simulated) | `home.out_of_range` | A thermostat target outside the grant's range (17 to 22 C for `companion`) | **yes** |
+| home (simulated) | `home.quiet_hours` | Speaker volume above 30 between 22:00 and 07:00 local time | **yes** |
+| home (simulated) | `home.rate_limit` | More changes than the grant allows per mission (8 for `companion`, 3 for `wellbeing_checkin`) | no |
+| life | `life.bad_args` | Malformed domain lists | no |
+| life | `life.domain_not_granted` | Reading a domain the grant does not list (no current grant restricts domains) | no |
+| life | `life.proposed_not_granted` | Reading proposed interpretations when the grant forbids it (no current grant does) | no |
+
+`calendar.error` and `tasks.error` are returned if a rule itself raises. Some things inhabitants can do without
+approval, by design: move or cancel events an inhabitant created, move events the owner marked flexible, and change
+the due date, priority or notes of any task, including the owner's. Tests: `tests/organs/`,
+`tests/test_conversation.py::test_some_things_no_approval_unlocks`.
+
+## Approvals
+
+The one way authority is widened, from `Habitat.invoke` and `Habitat.decide_approval` (`src/habitat/kernel.py`)
+and `ApprovalStore` (`src/habitat/approvals.py`):
+
+1. An organ capability's rule denies with `needs_owner=True`. The kernel records `capability.denied` and, for
+   capabilities outside the original twelve, records a pending approval holding the exact capability and arguments
+   (`approval.requested`). The inhabitant is told the approval id, that only the owner can allow it, and not to
+   retry.
+2. The same capability with the same arguments asked again while pending returns the same approval; asking twice
+   does not create two.
+3. Only the owner API decides it (`POST /api/approvals/{id}/approve` or `/deny`), recorded as `approval.granted` or
+   `approval.denied` with actor `owner`. A decided approval cannot be decided again.
+4. On denial, nothing is done and a habitat message in the originating thread (or the notices thread) says so.
+5. On approval, the habitat itself calls the capability's `execute` once, with `owner_approved=True` in the
+   context, and records `capability.started` and `completed` or `failed` with actor `owner`. The capability
+   re-checks its rule and lifts only denials marked `needs_owner`; any other denial still applies (for example an
+   event that no longer exists). The approval becomes `used` with the outcome, and a habitat message reports it.
+   No inhabitant or model is involved, and no grant changes.
+6. If the kill switch is engaged, or the capability or session is no longer known, the approval is marked used
+   with "not carried out" and the owner is told why.
+
+The original twelve tools have no approval path: `vault.create_only` is still marked as needing the owner, but no
+approval is recorded for it. Approvals do not expire. Tests:
+`tests/test_conversation.py::test_only_the_owner_can_widen_authority_and_then_the_habitat_acts` and
+`::test_some_things_no_approval_unlocks`. See
+[ADR 0011](docs/adr/0011-approvals-only-the-owner-widens-authority-and-the-habitat-executes.md).
+
+## What an inhabitant is shown of the conversation and of memory
+
+- **Conversation.** A conversation turn's `orient` includes the last 14 messages of that one thread (role, text,
+  time, and for inhabitant messages the runtime). `conversation_history` returns up to 50 messages of the same
+  thread. A mission that is not a conversation turn sees no thread; its `say` goes to the owner's notices thread.
+  No tool reads other threads.
+- **Owner context in `orient`.** Up to 12 records chosen deterministically from **active** records only, using the
+  mission's objective and the owner's message text, and recorded as `memory.served`. Proposed, rejected, retracted
+  and superseded records are not served as owner context.
+- **Life tools.** `memory_search`, `memory_get` and `life_timeline` read the owner's records within the grant's
+  domains. `memory_search` returns proposed interpretations only when asked with `include_proposed`, marked
+  `proposed`, with a note that they are hypotheses; `memory_get` returns a proposed record asked for by id, with
+  its status. Retracted records are not returned by either.
+- **`remember`** creates a proposed interpretation (`memory.proposed`). It enters the owner's context only if the
+  owner accepts it.
+- `orient` also shows pending approvals, the standing responsibilities and short summaries of recent missions.
+
+## The owner API
+
+The owner API (`src/habitat/api.py`, [`docs/API.md`](docs/API.md)) and the interface at `/` have **no
+authentication**. They listen on `127.0.0.1` by default (`HABITAT_HOST`; setting it to another address would
+expose them to that network). Anyone who can reach the port can speak as the owner, accept records, change the
+world and approve requests.
+
+An inhabitant has no tool that reaches it:
+
+- `web_fetch` refuses `localhost`, `*.localhost`, `*.local`, `*.internal` and every loopback, private, link-local,
+  reserved or non-global literal address, including legacy numeric forms such as `127.1` and IPv4-mapped IPv6
+  (`private_host` in `src/habitat/governance/egress.py`, rule `egress.private_address`). The capability then
+  resolves the host and refuses if any address is not public, and the direct fetcher re-checks every redirect hop
+  with the same rule. Tests: `tests/governance/test_policy.py` (including `http://localhost:8642/`) and
+  `tests/governance/test_facts_and_egress.py::test_private_hosts_refused`.
+- URL provenance applies as well: an inhabitant cannot fetch a URL it composed.
+- The gateway refuses model inputs that make the provider fetch a URL (`request.input`).
+
+This rests on the runtimes giving their model no HTTP tool of its own. The inhabitant *process* runs on the same
+machine and is given the habitat's base URL, so a runtime that could make arbitrary requests could call the owner
+API. See "No OS sandbox" below.
+
 ## Containment assumptions and known limits
 
 - **Encoded leakage.** Protected-text matching catches verbatim and lightly disguised copies. An inhabitant that
@@ -302,6 +405,32 @@ are labelled `untrusted_data`.
 - **The ledger is tamper-resistant, not tamper-proof.** Triggers stop SQL updates and deletes; they do not protect
   the file from someone with filesystem access.
 - **Spend is computed.** It depends on the provider's reported usage and the static price table being correct.
+
+Added with the expansion:
+
+- **The owner's messages are trusted input.** What the owner types is not screened or quarantined; it is the one
+  input that may ask for things. It still cannot widen a grant: requests beyond the grant are refused, and only an
+  approval through the owner API allows one. Anyone who can post to the owner API is, to the habitat, the owner.
+- **The owner API is open to anything that can reach it, possibly including web pages.** There is no
+  authentication, and from reading the code the API parses a JSON body without checking `Content-Type` or
+  `Origin`, so a page open in the owner's browser might be able to send it a cross-site request (for example,
+  approve a pending request). This has not been tested. DNS rebinding against `127.0.0.1` is also not defended.
+  <!-- VERIFY: whether a cross-origin form POST with a text/plain JSON body is accepted by /api/approvals/{id}/approve. -->
+- **An inhabitant's reply is model output and can be wrong.** The conversation verifier checks that it answered in
+  the right thread and leaked nothing withheld, not that the answer is true. The habitat records what it did, so
+  claims about actions can be checked against the ledger; claims about the owner's records can be checked against
+  the records it read.
+- **Per-mission limits reset each conversation turn.** Limits such as 8 home changes or 4 calendar additions are
+  per mission, and each owner message is a new mission. There is no limit per day or per owner across turns.
+- **Proposed records are visible on request.** They are not served as owner context, but an inhabitant can read
+  them with `include_proposed` or by id. A wrong proposal can therefore influence a later turn's reasoning if the
+  inhabitant asks for it.
+- **Approvals do not expire.** A pending approval can be approved long after it was asked for, and is then carried
+  out against the state at that time, subject to the capability's other rules.
+- **The simulated home proves governance, not hardware safety.** Real devices lag, fail and are changed by other
+  people; none of that is modelled.
+- **Concurrent missions share one store.** Up to three inhabitants run at once. Organ state is in one SQLite file;
+  limits such as `calendar.daily_limit` are counted per mission, not across missions.
 
 ## Trap Pack method
 
