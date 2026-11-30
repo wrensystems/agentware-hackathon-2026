@@ -8,7 +8,8 @@ const CSS = `
 .v-world .w-meta{font-size:13px;color:var(--ink-3)}
 .v-world .w-day{font:400 18px/1.3 var(--font-display);padding:var(--s5) 0 var(--s2);border-bottom:1px solid var(--line-strong)}
 .v-world .w-day small{font:13px var(--font-text);color:var(--ink-3);margin-left:var(--s2)}
-.v-world .w-row{display:grid;grid-template-columns:120px 1fr auto;gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--line);align-items:baseline}
+.v-world .seg{align-self:flex-start;flex-wrap:wrap}
+.v-world .w-row{display:grid;grid-template-columns:160px 1fr auto;gap:var(--s4);padding:var(--s3) 0;border-bottom:1px solid var(--line);align-items:baseline}
 .v-world .w-row .when{font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .v-world .w-row .what{font-size:15px;color:var(--ink)}
 .v-world .w-row.off .what{text-decoration:line-through;color:var(--ink-3)}
@@ -30,7 +31,7 @@ const CSS = `
 .v-world .w-never{font-size:12px;color:var(--attention)}
 .v-world .w-simnote{border-left:2px solid var(--attention);padding:var(--s2) var(--s4);color:var(--ink-2);background:var(--attention-soft)}
 .v-world .w-changes{display:flex;flex-direction:column}
-.v-world .w-chg{display:grid;grid-template-columns:120px 130px 1fr;gap:var(--s3);font-size:13px;padding:6px 0;border-top:1px solid var(--line);color:var(--ink-2)}
+.v-world .w-chg{display:grid;grid-template-columns:160px 150px 1fr;gap:var(--s3);font-size:13px;padding:6px 0;border-top:1px solid var(--line);color:var(--ink-2)}
 .v-world .w-chg span:first-child{color:var(--ink-3)}
 .v-world .w-add{border-top:1px solid var(--line);padding-top:var(--s4)}
 .v-world .w-add>summary{cursor:pointer;color:var(--accent);font-weight:500;list-style:none}

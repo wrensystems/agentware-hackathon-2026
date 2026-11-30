@@ -8,6 +8,7 @@ const CSS = `
 .v-settings .s-sec>h2{margin:0}
 .v-settings .s-body{display:flex;flex-direction:column;gap:var(--s4);max-width:66ch}
 .v-settings .s-body p{margin:0;color:var(--ink-2)}
+.v-settings .seg{align-self:flex-start;flex-wrap:wrap}
 .v-settings .s-meta{font-size:13px;color:var(--ink-3)}
 .v-settings dl{display:grid;grid-template-columns:150px 1fr;gap:var(--s2) var(--s4);margin:0}
 .v-settings dt{font-size:13px;color:var(--ink-3)}

@@ -14,7 +14,8 @@ const CSS = `
 .v-automations .m-facts{display:grid;grid-template-columns:132px 1fr;gap:var(--s2) var(--s4);margin:0;font-size:14px}
 .v-automations .m-facts dt{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);padding-top:3px}
 .v-automations .m-facts dd{margin:0;color:var(--ink-2);max-width:68ch}
-.v-automations .m-run{display:grid;grid-template-columns:120px 150px 1fr;gap:var(--s3);width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:13px;text-align:left;padding:6px 0;color:var(--ink-2);cursor:pointer}
+.v-automations .m-run span:nth-child(-n+2){white-space:nowrap}
+.v-automations .m-run{display:grid;grid-template-columns:150px 100px 1fr;gap:var(--s3);width:100%;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:13px;text-align:left;padding:6px 0;color:var(--ink-2);cursor:pointer}
 .v-automations .m-run:first-child{border-top:0}
 .v-automations .m-run:hover{background:var(--surface-2)}
 .v-automations .m-run .ok{color:var(--ok)}.v-automations .m-run .bad{color:var(--danger)}.v-automations .m-run .wait{color:var(--attention)}
@@ -90,11 +91,11 @@ export default {
       const runs = missions.filter((m) => m.responsibility === r.name).slice(0, 4);
       const counts = r.missions || {};
       const canRun = trig.some((t) => t !== 'conversation');
-      const toggle = h('button', { class: 'btn', 'aria-pressed': String(!!r.enabled), title: r.enabled ? 'Turn this automation off: it will create no missions' : 'Turn this automation on', onclick: async () => {
+      const toggle = h('button', { class: 'btn', title: r.enabled ? 'Turn this automation off: it will create no missions' : 'Turn this automation on', onclick: async () => {
         toggle.disabled = true;
         try { await ctx.api(`/api/responsibilities/${encodeURIComponent(r.name)}/enabled`, { method: 'POST', body: { enabled: !r.enabled } }); ctx.toast(`${cap1(nice(r.name))} is now ${r.enabled ? 'off' : 'on'}.`, 'ok'); await load(); }
         catch (err) { ctx.toast('Could not change it: ' + err.message, 'danger'); toggle.disabled = false; }
-      } }, r.enabled ? 'On' : 'Off');
+      } }, r.enabled ? 'Turn off' : 'Turn on');
       const run = canRun ? h('button', { class: 'btn primary', disabled: !r.enabled, title: r.enabled ? 'Ask the habitat to check this automation’s triggers now' : 'Turn it on first', onclick: async () => {
         run.disabled = true;
         try {
@@ -123,7 +124,7 @@ export default {
       return h('article', { class: 'm-item' + (r.enabled ? '' : ' off') },
         h('div', { class: 'm-top' },
           h('div', {}, h('h2', { class: 'm-name' }, cap1(nice(r.name))), h('p', { class: 'm-desc' }, r.description || '')),
-          h('div', { class: 'm-ctl' }, run, toggle)),
+          h('div', { class: 'm-ctl' }, h('span', { class: 'm-meta' }, r.enabled ? 'On' : 'Off: creates no missions'), run, toggle)),
         dl);
     }
 

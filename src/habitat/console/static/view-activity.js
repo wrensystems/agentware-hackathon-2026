@@ -32,10 +32,11 @@ const CSS = `
 .v-activity .a-steps dd{margin:0;color:var(--ink-2);max-width:68ch;overflow-wrap:anywhere}
 .v-activity .a-steps dd.refused{color:var(--danger)}
 .v-activity .a-steps dd .why{display:block;color:var(--ink-3);font-size:13px}
+.v-activity .seg{flex-wrap:wrap}
 .v-activity .a-tools{display:flex;gap:var(--s3);flex-wrap:wrap;align-items:center}
 .v-activity .a-tools select{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line-strong);border-radius:var(--r1);background:var(--surface);color:var(--ink);max-width:260px}
 .v-activity .a-trail{display:flex;flex-direction:column}
-.v-activity .a-ev{display:grid;grid-template-columns:64px 104px 1fr;gap:var(--s3);padding:7px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;text-align:left;color:var(--ink-2);cursor:pointer;align-items:baseline;transition:background var(--dur) var(--ease)}
+.v-activity .a-ev{display:grid;grid-template-columns:76px 96px 1fr;gap:var(--s3);padding:7px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;text-align:left;color:var(--ink-2);cursor:pointer;align-items:baseline;transition:background var(--dur) var(--ease)}
 .v-activity .a-ev:hover{background:var(--surface-2)}
 .v-activity .a-ev:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .v-activity .a-ev .t{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
