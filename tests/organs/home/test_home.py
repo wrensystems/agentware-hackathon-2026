@@ -271,7 +271,9 @@ def test_drift_is_deterministic_and_toward_target(env):
     db2, clock2 = Database(), Clock()
     o2 = create_home(db2, FakeLedger(), now=clock2, tz=timezone.utc)
     o2.owner_act("set", {"device": "thermostat", "setting": "target_c", "value": 25.0})
-    clock2.advance(minutes=180)
+    clock2.advance(minutes=60)
+    o2.state()
+    clock2.advance(minutes=120)
     assert o2.state()["rooms"] == s2["rooms"]
 
 
