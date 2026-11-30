@@ -59,8 +59,10 @@ def test_detect_before_and_after_0630():
 
 
 def test_detect_key_is_stable_all_day_and_changes_next_day():
-    keys = {detect(_dctx(datetime(2026, 11, 29, h, m)))[0].dedupe_key for h, m in ((7, 0), (12, 0), (23, 59))}
+    keys = {detect(_dctx(datetime(2026, 11, 29, h, m)))[0].dedupe_key for h, m in ((7, 0), (9, 30), (11, 29))}
     assert keys == {"morning_briefing:2026-11-29"}
+    assert detect(_dctx(datetime(2026, 11, 29, 12, 0))) == []      # a morning briefing belongs to the morning
+    assert detect(_dctx(datetime(2026, 11, 29, 23, 59))) == []
     assert detect(_dctx(datetime(2026, 11, 30, 0, 5))) == []
     assert detect(_dctx(datetime(2026, 11, 30, 8, 0)))[0].dedupe_key == "morning_briefing:2026-11-30"
 
