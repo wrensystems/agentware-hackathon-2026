@@ -5,9 +5,12 @@ const CSS = `
 .v-connections .c-head{display:flex;flex-direction:column;gap:var(--s3)}
 .v-connections .c-meta{font-size:13px;color:var(--ink-3)}
 .v-connections .c-note{border-left:2px solid var(--line-strong);padding:var(--s2) var(--s4);color:var(--ink-2)}
-.v-connections .c-group{display:flex;flex-direction:column}
+.v-connections .c-group{display:flex;flex-direction:column;min-width:0}
+.v-connections .c-grid{display:flex;flex-direction:column;gap:var(--s6)}
+@media (min-width:1500px){.v-connections .c-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s7) var(--s8);align-items:start}}
+@media (min-width:2200px){.v-connections .c-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .v-connections .c-group h2{margin:0 0 var(--s2)}
-.v-connections .c-item{display:grid;grid-template-columns:1fr 220px;gap:var(--s3) var(--s6);padding:var(--s4) 0;border-top:1px solid var(--line)}
+.v-connections .c-item{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:var(--s3) var(--s5);padding:var(--s4) 0;border-top:1px solid var(--line)}
 .v-connections .c-name{font-size:16px;color:var(--ink);font-weight:500;display:flex;gap:var(--s2);align-items:baseline;flex-wrap:wrap}
 .v-connections .c-sum{color:var(--ink-2);max-width:62ch;margin:var(--s1) 0 0}
 .v-connections .c-status{font-size:13px;display:flex;flex-direction:column;gap:2px;color:var(--ink-3)}
@@ -126,7 +129,7 @@ export default {
         nodes.push(h('p', { class: 'c-meta' }, `${n('connected')} connected · ${n('available')} available · ${n('experimental')} experimental · ${list.filter((c) => c.status === 'simulated' || c.simulated).length} simulated · ${n('planned')} planned`));
       }
       if (!list.length) nodes.push(h('p', { class: 'empty' }, 'The habitat reports no connections.'));
-      for (const [k, cs] of groups) nodes.push(h('section', { class: 'c-group' }, h('h2', { class: 'title' }, cap1(nice(k))), ...cs.map(item)));
+      nodes.push(h('div', { class: 'c-grid' }, ...[...groups].map(([k, cs]) => h('section', { class: 'c-group' }, h('h2', { class: 'title' }, cap1(nice(k))), ...cs.map(item)))));
       elBody.replaceChildren(...nodes);
     }
 

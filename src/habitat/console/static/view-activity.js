@@ -3,10 +3,17 @@
 const CSS = `
 .v-activity{display:flex;flex-direction:column;gap:var(--s7)}
 .v-activity .a-head{display:flex;flex-direction:column;gap:var(--s3)}
-.v-activity .a-figs{display:flex;flex-wrap:wrap;gap:var(--s6);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s4) 0}
+.v-activity .a-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s5) var(--s6);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:var(--s4) 0}
 .v-activity .a-fig{display:flex;flex-direction:column;gap:2px;min-width:110px}
 .v-activity .a-fig b{font:400 28px/1.1 var(--font-display);font-variant-numeric:tabular-nums}
 .v-activity .a-fig span{font-size:12px;color:var(--ink-3)}
+.v-activity .a-cols,.v-activity .a-left{display:flex;flex-direction:column;gap:var(--s7);min-width:0}
+.v-activity .a-right{min-width:0}
+@media (min-width:1500px){
+.v-activity .a-cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--s7) var(--s8);align-items:start}
+.v-activity .a-right{position:sticky;top:var(--s4);max-height:calc(100vh - 120px);overflow:auto;padding-right:var(--s2)}
+}
+@media (min-width:2200px){.v-activity .a-cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--s7) calc(var(--s8) + var(--s6))}}
 .v-activity .a-sec{display:flex;flex-direction:column;gap:var(--s4)}
 .v-activity .a-sechead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);flex-wrap:wrap}
 .v-activity .a-now{border-left:2px solid var(--accent);padding:var(--s2) 0 var(--s2) var(--s4);display:flex;flex-direction:column;gap:var(--s1)}
@@ -170,7 +177,7 @@ export default {
       h('h1', { class: 'display' }, 'What is happening here'),
       h('p', { class: 'lede' }, 'Who is inhabiting the habitat, what they were asked to do, what they did, what was refused, and what it cost. Every line comes from the habitat’s own ledger.'),
     );
-    root.append(elHead, elFigs, elNow, elNeed, elStories, elTrail, elUsage, elKill);
+    root.append(elHead, elFigs, h('div', { class: 'a-cols' }, h('div', { class: 'a-left' }, elNow, elNeed, elStories, elUsage, elKill), h('div', { class: 'a-right' }, elTrail)));
 
     const add = (e) => { if (!e || seen.has(e.seq)) return false; seen.add(e.seq); events.push(e); return true; };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (alive) render(); }); };

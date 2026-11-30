@@ -6,6 +6,11 @@ const CSS = `
 .v-settings .s-head{display:flex;flex-direction:column;gap:var(--s3)}
 .v-settings .s-sec{display:grid;grid-template-columns:220px 1fr;gap:var(--s4) var(--s6);border-top:1px solid var(--line-strong);padding-top:var(--s5)}
 .v-settings .s-sec>h2{margin:0}
+.v-settings .s-cols{display:flex;flex-direction:column;gap:var(--s7)}
+@media (min-width:1500px){
+.v-settings .s-cols{display:block;column-count:2;column-gap:var(--s8)}
+.v-settings .s-sec{break-inside:avoid;margin-bottom:var(--s7);grid-template-columns:180px minmax(0,1fr)}
+}
 .v-settings .s-body{display:flex;flex-direction:column;gap:var(--s4);max-width:66ch}
 .v-settings .s-body p{margin:0;color:var(--ink-2)}
 .v-settings .seg{align-self:flex-start;flex-wrap:wrap}
@@ -35,7 +40,7 @@ export default {
       const st = document.createElement('style'); st.dataset.view = 'settings'; st.textContent = CSS; document.head.append(st);
     }
     let settings; let resp = []; let alive = true; let localState = null;
-    const elBody = h('div', { class: 'stack', style: 'gap:var(--s7)' });
+    const elBody = h('div', { class: 's-cols' });
     root.append(
       h('div', { class: 's-head' },
         h('div', { class: 'eyebrow' }, 'Settings'),

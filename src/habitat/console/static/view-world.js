@@ -4,7 +4,20 @@ const CSS = `
 .v-world{display:flex;flex-direction:column;gap:var(--s6)}
 .v-world .w-head{display:flex;flex-direction:column;gap:var(--s3)}
 .v-world .w-sechead{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);flex-wrap:wrap}
-.v-world .w-body{display:flex;flex-direction:column;gap:var(--s5)}
+.v-world .w-body{display:flex;flex-direction:column;gap:var(--s7)}
+.v-world .w-panel{display:none;flex-direction:column;gap:var(--s5);min-width:0}
+.v-world .w-panel.cur{display:flex}
+@media (min-width:1500px){
+.v-world>.seg{display:none}
+.v-world .w-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:var(--s7) var(--s8);align-items:start}
+.v-world .w-panel{display:flex}
+.v-world .w-panel[data-organ=home],.v-world .w-panel.wide{grid-column:1/-1}
+}
+@media (min-width:2200px){
+.v-world .w-body{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr)}
+.v-world .w-panel[data-organ=home]{grid-column:auto}
+.v-world .w-panel[data-organ=vault]{grid-column:1/3}
+}
 .v-world .w-meta{font-size:13px;color:var(--ink-3)}
 .v-world .w-day{font:400 18px/1.3 var(--font-display);padding:var(--s5) 0 var(--s2);border-bottom:1px solid var(--line-strong)}
 .v-world .w-day small{font:13px var(--font-text);color:var(--ink-3);margin-left:var(--s2)}
@@ -274,7 +287,7 @@ export default {
       const focused = document.activeElement && elBody.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
       if (focused && elBody.dataset.organ === current) return; // do not redraw under someone typing
       elBody.dataset.organ = current;
-      elBody.replaceChildren(...(RENDER[o.name] || generic)(o).flat().filter(Boolean));
+      elBody.replaceChildren(...list.map((x) => h('section', { class: 'w-panel' + (x.name === current ? ' cur' : '') + (RENDER[x.name] ? '' : ' wide'), dataset: { organ: x.name } }, ...(RENDER[x.name] || generic)(x).flat().filter(Boolean))));
       [...elBody.querySelectorAll('details')].forEach((d, i) => { if (open.has(i)) d.open = true; });
     }
 
