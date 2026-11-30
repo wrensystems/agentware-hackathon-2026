@@ -5,7 +5,10 @@ const CSS = `
 .v-today .head { padding: var(--s5) 0 var(--s6); }
 .v-today .head .display { margin-top: var(--s2); }
 .v-today .head .lede { margin-top: var(--s3); }
-.v-today .cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s8); align-items: start; }
+.v-today .cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); grid-template-areas: 'a d' 'c d'; column-gap: clamp(32px, 4vw, 72px); align-items: start; }
+.v-today .col-a { grid-area: a; min-width: 0; } .v-today .col-c { grid-area: c; min-width: 0; } .v-today aside { grid-area: d; min-width: 0; }
+.v-today .noticed p, .v-today .said blockquote p, .v-today .decision .what { max-width: var(--measure); }
+@media (min-width: 1900px) { .v-today .cols { grid-template-columns: minmax(0, 1.25fr) minmax(360px, .9fr) minmax(0, 1.1fr); grid-template-areas: 'a d c'; } }
 .v-today .blk { padding: var(--s5) 0 var(--s6); border-top: 1px solid var(--line); }
 .v-today .blk > .split { margin-bottom: var(--s4); }
 .v-today .blk .more { font-size: 13px; white-space: nowrap; }
@@ -16,11 +19,11 @@ const CSS = `
 .v-today .noticed { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
 .v-today .noticed li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: var(--s3); align-items: start; }
 .v-today .noticed svg { color: var(--accent); margin-top: 3px; }
-.v-today .noticed p { font-size: 16px; line-height: 1.5; max-width: 60ch; }
+.v-today .noticed p { font-size: 16px; line-height: 1.5; }
 .v-today .noticed small { display: block; font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .v-today .said { display: grid; gap: var(--s4); }
 .v-today .said blockquote { margin: 0; padding-left: var(--s4); border-left: 2px solid var(--accent); }
-.v-today .said blockquote p { font-family: var(--font-display); font-size: 17px; line-height: 1.5; font-weight: 380; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; max-width: 62ch; }
+.v-today .said blockquote p { font-family: var(--font-display); font-size: 17px; line-height: 1.5; font-weight: 380; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .v-today .said footer { font-size: 12.5px; color: var(--ink-3); margin-top: 6px; }
 .v-today .lately { list-style: none; margin: 0; padding: 0; }
 .v-today .lately li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: 9px 0; }
@@ -44,8 +47,8 @@ const CSS = `
 .v-today .ev.over time { color: var(--attention); font-weight: 600; }
 .v-today .ev .by { color: var(--accent); }
 .v-today .free { font-size: 13.5px; color: var(--ink-3); }
-@media (max-width: 1180px) { .v-today .cols { grid-template-columns: minmax(0, 1fr) 280px; gap: var(--s6); } }
-@media (max-width: 900px) { .v-today .cols { grid-template-columns: 1fr; } .v-today aside { position: static; } }
+@media (max-width: 1180px) { .v-today .cols { grid-template-columns: minmax(0, 1fr) 280px; column-gap: var(--s6); } }
+@media (max-width: 900px) { .v-today .cols { grid-template-columns: 1fr; grid-template-areas: 'a' 'd' 'c'; } .v-today aside { position: static; } }
 `;
 
 const SIGNAL_ICON = { sleep_debt: 'moon', low_recovery: 'heart', mood_dip: 'leaf', activity_drop: 'footprints', inactivity: 'footprints' };
@@ -81,7 +84,7 @@ export default {
     const ahead = h('div', null, h('span', { class: 'skeleton' }));
     const aside = h('aside', null, h('div', { class: 'split' }, h('h2', { class: 'section', text: 'The days ahead' }), go('World', 'world')), ahead);
     sDec.el.hidden = true;
-    root.append(head, h('div', { class: 'cols' }, h('div', null, sDec.el, sNot.el, sSaid.el, sLate.el), aside));
+    root.append(head, h('div', { class: 'cols' }, h('div', { class: 'col-a' }, sDec.el, sNot.el), aside, h('div', { class: 'col-c' }, sSaid.el, sLate.el)));
 
     const counts = { dec: null, sig: null, today: null };
     const say = () => {

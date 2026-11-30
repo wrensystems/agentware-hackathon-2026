@@ -2,7 +2,7 @@
 // The runtime may change between turns; the conversation and the habitat do not.
 
 const CSS = `
-.v-conversation { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: var(--s6); height: 100%; max-width: 1180px; padding-top: var(--s3); padding-bottom: 0; }
+.v-conversation { display: grid; grid-template-columns: clamp(248px, 19vw, 360px) minmax(0, 1fr); gap: clamp(32px, 3vw, 64px); height: 100%; padding-top: var(--s3); padding-bottom: 0; }
 .v-conversation .threads { display: flex; flex-direction: column; min-height: 0; padding-top: var(--s4); }
 .v-conversation .threads .list { overflow-y: auto; margin-top: var(--s4); display: flex; flex-direction: column; gap: 2px; padding-bottom: var(--s5); }
 .v-conversation .threads .eyebrow { margin: var(--s4) var(--s3) var(--s2); }
@@ -12,13 +12,13 @@ const CSS = `
 .v-conversation .th b { font-weight: 550; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .th span { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-.v-conversation .pane > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); max-width: var(--measure); }
+.v-conversation .pane > header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--line); max-width: var(--measure); width: 100%; margin-inline: auto; }
 .v-conversation .pane > header > div { min-width: 0; } .v-conversation .pane > header .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-conversation .pane > header .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
 .v-conversation .who-next { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
 .v-conversation .who-next select { font: inherit; font-size: 12.5px; color: var(--ink-2); background: transparent; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 8px; cursor: pointer; }
 .v-conversation .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s5) 0 var(--s5); }
-.v-conversation .msgs { max-width: var(--measure); display: flex; flex-direction: column; gap: var(--s5); }
+.v-conversation .msgs { max-width: var(--measure); width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: var(--s5); }
 .v-conversation .m { animation: rise 220ms var(--ease); }
 .v-conversation .m.owner { align-self: flex-end; max-width: 78%; background: var(--surface-2); border-radius: var(--r2) var(--r2) 4px var(--r2); padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .v-conversation .m.inhabitant .text { font-size: 16px; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 66ch; }
@@ -37,12 +37,12 @@ const CSS = `
 .v-conversation .ask { background: var(--attention-soft); border-radius: var(--r2); padding: var(--s4) var(--s5); display: grid; gap: var(--s3); max-width: 66ch; }
 .v-conversation .ask p { font-family: var(--font-display); font-size: 17px; line-height: 1.4; }
 .v-conversation .ask small { color: var(--ink-2); font-size: 13px; }
-.v-conversation .composer { max-width: var(--measure); padding: var(--s3) 0 var(--s4); }
+.v-conversation .composer { max-width: var(--measure); width: 100%; margin-inline: auto; padding: var(--s3) 0 var(--s4); }
 .v-conversation .composer .box { display: flex; align-items: flex-end; gap: var(--s2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r3); padding: 8px 8px 8px 18px; transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
 .v-conversation .composer .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .v-conversation .composer textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: 15.5px; line-height: 1.5; color: var(--ink); padding: 6px 0; max-height: 180px; }
 .v-conversation .composer .hint { font-size: 11.5px; color: var(--ink-3); margin: 6px 18px 0; }
-.v-conversation .readonly { max-width: var(--measure); padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
+.v-conversation .readonly { max-width: var(--measure); width: 100%; margin-inline: auto; padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 .v-conversation .starters { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
 .v-insp-step { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: start; }
 .v-insp-step svg { width: 15px; height: 15px; margin-top: 3px; color: var(--ink-3); }
